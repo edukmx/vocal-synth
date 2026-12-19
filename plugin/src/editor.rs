@@ -2017,15 +2017,17 @@ fn side_panel(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &mut Song
                 t::divider(ui);
                 if t::section_header(ui, "midi", t::Icon::Piano, t!("Melody (MIDI)", "Melodía (MIDI)"), true, |_| {}) {
                 t::card(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.add(egui::TextEdit::singleline(&mut song.midi_path).desired_width(ui.available_width() - 122.0).hint_text(t!("/path/to/song.mid", "/ruta/al/tema.mid")));
-                        if ui.button(t!("Browse…", "Elegir…")).on_hover_text(t!("Choose a .mid file", "Buscar un archivo .mid")).clicked() {
-                            spawn_import_midi_dialog(ctx, st);
-                        }
+                    // Buttons first (from the right), then the path field takes what is left, so
+                    // the row never gets wider than the panel whatever the language.
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button(t!("Load", "Cargar")).clicked() {
                             load_midi(st, song);
                             st.dirty = true;
                         }
+                        if ui.button(t!("Browse…", "Elegir…")).on_hover_text(t!("Choose a .mid file", "Buscar un archivo .mid")).clicked() {
+                            spawn_import_midi_dialog(ctx, st);
+                        }
+                        ui.add(egui::TextEdit::singleline(&mut song.midi_path).desired_width(ui.available_width()).hint_text(t!("/path/to/song.mid", "/ruta/al/tema.mid")));
                     });
                     if let Some(m) = song.midi.clone() {
                         let label = |i: usize| m.parts.get(i).map(|p| tf!("{}. {} · {} notes", "{}. {} · {} notas", i + 1, p.label, p.notes.len())).unwrap_or_default();
