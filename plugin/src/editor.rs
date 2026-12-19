@@ -2362,11 +2362,11 @@ fn volume_control(ui: &mut egui::Ui, params: &VsParams, setter: &ParamSetter) {
     speaker_icon(ui);
 }
 
-/// Insignia vectorial naranja tipo estrella (Claude).
+/// Insignia vectorial terracota tipo estrella (Claude).
 fn draw_claude_badge(p: &egui::Painter, rect: egui::Rect) {
-    p.rect_filled(rect, CornerRadius::same(5), Color32::from_rgb(224, 108, 67));
+    p.rect_filled(rect, CornerRadius::same(5), Color32::from_rgb(217, 119, 87));
     let c = rect.center();
-    let r = rect.width() * 0.34;
+    let r = rect.width() * 0.32;
     for i in 0..8 {
         let a = i as f32 * std::f32::consts::FRAC_PI_4;
         let dx = a.cos() * r;
@@ -2375,58 +2375,81 @@ fn draw_claude_badge(p: &egui::Painter, rect: egui::Rect) {
     }
 }
 
-/// Insignia vectorial blanca con nudo geométrico (Codex / ChatGPT).
+/// Logo de OpenAI Codex: cuadrado redondeado índigo-azul con prompt de terminal `>_`.
 fn draw_codex_badge(p: &egui::Painter, rect: egui::Rect) {
-    p.rect_filled(rect, CornerRadius::same(5), Color32::WHITE);
-    let c = rect.center();
-    let r = rect.width() * 0.28;
-    let ink = Color32::from_rgb(20, 22, 28);
-    for i in 0..6 {
-        let a = i as f32 * std::f32::consts::PI / 3.0;
-        let pc = Pos2::new(c.x + a.cos() * (r * 0.55), c.y + a.sin() * (r * 0.55));
-        p.circle_stroke(pc, r * 0.55, Stroke::new(1.15, ink));
-    }
+    let r = CornerRadius::same(5);
+    p.rect_filled(rect, r, Color32::from_rgb(57, 65, 255));
+    // Brillo superior-derecho característico de la paleta índigo/azul de Codex
+    let glow = egui::Rect::from_min_max(Pos2::new(rect.center().x - 1.0, rect.top()), Pos2::new(rect.right(), rect.center().y + 1.0));
+    p.rect_filled(glow, r, Color32::from_rgb(122, 157, 255).gamma_multiply(0.42));
+    p.rect_stroke(rect, r, Stroke::new(0.8, Color32::from_rgb(177, 167, 255).gamma_multiply(0.55)), egui::StrokeKind::Inside);
+
+    let w = rect.width();
+    let h = rect.height();
+    let st = Stroke::new((w * 0.105).max(1.5), Color32::WHITE);
+    // Chevron `>`
+    let x0 = rect.left() + w * 0.23;
+    let x1 = rect.left() + w * 0.48;
+    let cy = rect.top() + h * 0.48;
+    let dy = h * 0.19;
+    p.line_segment([Pos2::new(x0, cy - dy), Pos2::new(x1, cy)], st);
+    p.line_segment([Pos2::new(x1, cy), Pos2::new(x0, cy + dy)], st);
+    // Guion bajo `_`
+    let ux0 = rect.left() + w * 0.54;
+    let ux1 = rect.left() + w * 0.79;
+    let uy = rect.top() + h * 0.67;
+    p.line_segment([Pos2::new(ux0, uy), Pos2::new(ux1, uy)], st);
 }
 
-/// Botón píldora azul degradado "Conectar a agentes" en la barra superior.
+/// Insignia vectorial teal con símbolo de protocolo MCP / HTTP (`</>`).
+fn draw_mcp_badge(p: &egui::Painter, rect: egui::Rect) {
+    let r = CornerRadius::same(5);
+    p.rect_filled(rect, r, Color32::from_rgb(20, 48, 54));
+    p.rect_stroke(rect, r, Stroke::new(1.0, t::TEAL.gamma_multiply(0.7)), egui::StrokeKind::Inside);
+    let c = rect.center();
+    let s = rect.width() * 0.19;
+    let st = Stroke::new(1.4, t::TEAL);
+    // `<`
+    p.line_segment([Pos2::new(c.x - s * 0.9, c.y - s * 0.8), Pos2::new(c.x - s * 1.65, c.y)], st);
+    p.line_segment([Pos2::new(c.x - s * 1.65, c.y), Pos2::new(c.x - s * 0.9, c.y + s * 0.8)], st);
+    // `/`
+    p.line_segment([Pos2::new(c.x + s * 0.25, c.y - s * 0.95), Pos2::new(c.x - s * 0.25, c.y + s * 0.95)], st);
+    // `>`
+    p.line_segment([Pos2::new(c.x + s * 0.9, c.y - s * 0.8), Pos2::new(c.x + s * 1.65, c.y)], st);
+    p.line_segment([Pos2::new(c.x + s * 1.65, c.y), Pos2::new(c.x + s * 0.9, c.y + s * 0.8)], st);
+}
+
+/// Botón compacto de estudio "Agentes MCP" coherente con la paleta violeta-teal de VocalSynth.
 fn connect_agents_button(ui: &mut egui::Ui) -> egui::Response {
-    let desired = Vec2::new(168.0, 32.0);
+    let desired = Vec2::new(138.0, 30.0);
     let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
     let hov = resp.hovered();
     let p = ui.painter();
-    let r = CornerRadius::same(16);
+    let r = CornerRadius::same(8);
 
-    // Marco exterior sutil
-    let outer = rect.expand(1.5);
-    p.rect_stroke(outer, CornerRadius::same(17), Stroke::new(1.0, Color32::from_rgb(56, 62, 78)), egui::StrokeKind::Inside);
+    let bg = if hov { Color32::from_rgb(38, 34, 58) } else { t::BG };
+    let border = if hov { t::ACCENT_HI } else { t::ACCENT.gamma_multiply(0.7) };
+    p.rect_filled(rect, r, bg);
+    p.rect_stroke(rect, r, Stroke::new(1.1, border), egui::StrokeKind::Inside);
 
-    // Base azul eléctrico + degradado suave hacia lavanda a la derecha
-    let left_col = if hov { Color32::from_rgb(32, 108, 255) } else { Color32::from_rgb(12, 86, 255) };
-    let right_col = if hov { Color32::from_rgb(128, 152, 226) } else { Color32::from_rgb(108, 132, 206) };
-    p.rect_filled(rect, r, left_col);
-    // Superposición de la mitad derecha con transparencia gradual para el degradado
-    let steps = 10;
-    for i in 1..=steps {
-        let t = i as f32 / steps as f32;
-        let x0 = rect.left() + rect.width() * (0.25 + 0.75 * (i - 1) as f32 / steps as f32);
-        let slice = egui::Rect::from_min_max(Pos2::new(x0, rect.top()), rect.max);
-        let alpha = (t * 0.92).clamp(0.0, 1.0);
-        p.rect_filled(slice, r, right_col.gamma_multiply(alpha));
-    }
+    // Indicador en vivo (punto teal con halo sutil)
+    let dot = Pos2::new(rect.left() + 14.0, rect.center().y);
+    p.circle_filled(dot, 6.0, t::TEAL.gamma_multiply(0.18));
+    p.circle_filled(dot, 3.2, t::TEAL);
 
-    // Insignias superpuestas a la izquierda
-    let b1 = egui::Rect::from_center_size(Pos2::new(rect.left() + 18.0, rect.center().y - 1.5), Vec2::splat(16.0));
-    let b2 = egui::Rect::from_center_size(Pos2::new(rect.left() + 26.0, rect.center().y + 2.0), Vec2::splat(16.0));
-    draw_claude_badge(p, b1);
-    draw_codex_badge(p, b2);
+    // Icono compacto de conexión MCP (dos nodos enlazados)
+    let n1 = Pos2::new(rect.left() + 27.0, rect.center().y - 3.0);
+    let n2 = Pos2::new(rect.left() + 34.0, rect.center().y + 3.0);
+    p.line_segment([n1, n2], Stroke::new(1.2, t::ACCENT_HI));
+    p.circle_filled(n1, 2.2, t::ACCENT_HI);
+    p.circle_stroke(n2, 2.2, Stroke::new(1.2, Color32::WHITE));
 
-    // Etiqueta blanca nítida
     p.text(
-        Pos2::new(rect.left() + 41.0, rect.center().y),
+        Pos2::new(rect.left() + 43.0, rect.center().y),
         egui::Align2::LEFT_CENTER,
-        "Conectar a agentes",
-        FontId::proportional(12.5),
-        Color32::WHITE,
+        "Agentes MCP",
+        FontId::proportional(12.0),
+        if hov { Color32::WHITE } else { t::TEXT },
     );
     if hov {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -2478,83 +2501,82 @@ fn copy_with_feedback(ctx: &egui::Context, st: &mut Ui, tag: &'static str, text:
     st.ok("Copiado al portapapeles");
 }
 
-fn copy_code_box(ui: &mut egui::Ui, ctx: &egui::Context, st: &mut Ui, tag: &'static str, text: &str, btn_label: &str) {
+fn copy_code_card(ui: &mut egui::Ui, ctx: &egui::Context, st: &mut Ui, tag: &'static str, heading: &str, text: &str, btn_label: &str) {
     let copied = is_recently_copied(st, tag);
     egui::Frame::default()
-        .fill(Color32::from_rgb(16, 17, 22))
-        .corner_radius(CornerRadius::same(10))
-        .stroke(Stroke::new(1.0, Color32::from_rgb(46, 50, 64)))
-        .inner_margin(egui::Margin::symmetric(12, 8))
+        .fill(t::BG)
+        .corner_radius(CornerRadius::same(9))
+        .stroke(Stroke::new(1.0, if copied { t::OK } else { t::BORDER }))
+        .inner_margin(egui::Margin::symmetric(12, 9))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                let avail = (ui.available_width() - 96.0).max(160.0);
-                ui.add_sized(
-                    [avail, 24.0],
-                    egui::Label::new(
-                        egui::RichText::new(text)
-                            .font(FontId::monospace(11.5))
-                            .color(Color32::from_rgb(112, 152, 255)),
-                    )
-                    .truncate(),
-                );
+                ui.label(egui::RichText::new(heading).size(10.0).color(t::TEXT_FAINT).strong());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let fill = if copied { t::OK } else { Color32::from_rgb(18, 92, 255) };
+                    let fill = if copied { t::OK } else { t::ACCENT };
                     let label = if copied { "Copiado" } else { btn_label };
-                    let btn = egui::Button::new(egui::RichText::new(label).size(12.0).color(Color32::WHITE).strong())
+                    let btn = egui::Button::new(egui::RichText::new(label).size(11.0).color(Color32::WHITE).strong())
                         .fill(fill)
-                        .corner_radius(CornerRadius::same(8))
-                        .min_size(Vec2::new(84.0, 28.0));
+                        .corner_radius(CornerRadius::same(6))
+                        .min_size(Vec2::new(72.0, 22.0));
                     if ui.add(btn).clicked() {
                         copy_with_feedback(ctx, st, tag, text);
                     }
                 });
             });
+            ui.add_space(4.0);
+            ui.add(
+                egui::Label::new(egui::RichText::new(text).font(FontId::monospace(11.5)).color(t::TEAL))
+                    .truncate(),
+            );
         });
 }
 
-fn copy_prompt_row(ui: &mut egui::Ui, ctx: &egui::Context, st: &mut Ui, tag: &'static str, prompt: &str) {
+fn copy_prompt_chip(ui: &mut egui::Ui, ctx: &egui::Context, st: &mut Ui, tag: &'static str, badge: &str, prompt: &str) {
     let copied = is_recently_copied(st, tag);
-    let desired = Vec2::new(ui.available_width(), 40.0);
+    let desired = Vec2::new(ui.available_width(), 34.0);
     let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
     let hov = resp.hovered();
     let p = ui.painter();
-    let fill = if hov { Color32::from_rgb(34, 37, 48) } else { Color32::from_rgb(24, 26, 34) };
+    let fill = if hov { t::SURFACE_HI } else { t::SURFACE };
     let border = if copied {
         t::OK
     } else if hov {
-        Color32::from_rgb(76, 84, 108)
+        t::ACCENT_HI
     } else {
-        Color32::from_rgb(46, 50, 64)
+        t::BORDER
     };
-    p.rect_filled(rect, CornerRadius::same(10), fill);
-    p.rect_stroke(rect, CornerRadius::same(10), Stroke::new(1.0, border), egui::StrokeKind::Inside);
+    p.rect_filled(rect, CornerRadius::same(8), fill);
+    p.rect_stroke(rect, CornerRadius::same(8), Stroke::new(1.0, border), egui::StrokeKind::Inside);
 
-    p.text(
-        Pos2::new(rect.left() + 14.0, rect.center().y),
+    // Etiqueta corta tipo cápsula a la izquierda
+    let pill = egui::Rect::from_min_size(Pos2::new(rect.left() + 8.0, rect.center().y - 9.0), Vec2::new(66.0, 18.0));
+    p.rect_filled(pill, CornerRadius::same(5), t::ACCENT.gamma_multiply(0.24));
+    p.text(pill.center(), egui::Align2::CENTER_CENTER, badge, FontId::proportional(10.0), t::ACCENT_HI);
+
+    let text_rect = egui::Rect::from_min_max(Pos2::new(pill.right() + 8.0, rect.top()), Pos2::new(rect.right() - 56.0, rect.bottom()));
+    p.with_clip_rect(text_rect).text(
+        Pos2::new(text_rect.left(), rect.center().y),
         egui::Align2::LEFT_CENTER,
         prompt,
-        FontId::proportional(12.5),
-        Color32::from_rgb(232, 236, 246),
+        FontId::proportional(11.5),
+        t::TEXT,
     );
 
-    // Icono vectorial de copiar (dos hojitas) o etiqueta "Copiado"
-    if copied {
-        p.text(
-            Pos2::new(rect.right() - 14.0, rect.center().y),
-            egui::Align2::RIGHT_CENTER,
-            "Copiado",
-            FontId::proportional(11.0),
-            t::OK,
-        );
+    let status_txt = if copied { "Copiado" } else { "Copiar" };
+    let status_col = if copied {
+        t::OK
+    } else if hov {
+        Color32::WHITE
     } else {
-        let ic = Pos2::new(rect.right() - 20.0, rect.center().y);
-        let st_col = if hov { Color32::WHITE } else { t::TEXT_DIM };
-        let r1 = egui::Rect::from_center_size(Pos2::new(ic.x - 2.0, ic.y - 2.0), Vec2::new(9.0, 11.0));
-        let r2 = egui::Rect::from_center_size(Pos2::new(ic.x + 2.0, ic.y + 2.0), Vec2::new(9.0, 11.0));
-        p.rect_stroke(r1, CornerRadius::same(2), Stroke::new(1.2, st_col), egui::StrokeKind::Inside);
-        p.rect_filled(r2, CornerRadius::same(2), fill);
-        p.rect_stroke(r2, CornerRadius::same(2), Stroke::new(1.2, st_col), egui::StrokeKind::Inside);
-    }
+        t::TEXT_FAINT
+    };
+    p.text(
+        Pos2::new(rect.right() - 10.0, rect.center().y),
+        egui::Align2::RIGHT_CENTER,
+        status_txt,
+        FontId::proportional(10.5),
+        status_col,
+    );
     if hov {
         ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
     }
@@ -2563,41 +2585,44 @@ fn copy_prompt_row(ui: &mut egui::Ui, ctx: &egui::Context, st: &mut Ui, tag: &'s
     }
 }
 
-fn agent_tab_button(ui: &mut egui::Ui, label: &str, active: bool, badge: Option<&str>) -> egui::Response {
-    let w = match badge {
-        Some(_) => 136.0,
-        None => 150.0,
-    };
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 34.0), Sense::click());
+fn agent_sidebar_item(ui: &mut egui::Ui, label: &str, sub: &str, active: bool, kind: &str) -> egui::Response {
+    let desired = Vec2::new(ui.available_width(), 46.0);
+    let (rect, resp) = ui.allocate_exact_size(desired, Sense::click());
     let hov = resp.hovered();
     let p = ui.painter();
     let fill = if active {
-        Color32::from_rgb(18, 92, 255)
+        t::SURFACE_HI
     } else if hov {
-        Color32::from_rgb(44, 47, 60)
+        t::SURFACE
     } else {
-        Color32::from_rgb(30, 32, 42)
+        Color32::TRANSPARENT
     };
-    p.rect_filled(rect, CornerRadius::same(9), fill);
-    let mut tx = rect.center().x;
-    let align = if let Some(kind) = badge {
-        let br = egui::Rect::from_center_size(Pos2::new(rect.left() + 24.0, rect.center().y), Vec2::splat(17.0));
-        if kind == "claude" {
-            draw_claude_badge(p, br);
-        } else {
-            draw_codex_badge(p, br);
-        }
-        tx = rect.left() + 40.0;
-        egui::Align2::LEFT_CENTER
-    } else {
-        egui::Align2::CENTER_CENTER
-    };
+    p.rect_filled(rect, CornerRadius::same(8), fill);
+    if active {
+        let bar = egui::Rect::from_min_size(Pos2::new(rect.left() + 2.0, rect.top() + 9.0), Vec2::new(3.0, rect.height() - 18.0));
+        p.rect_filled(bar, CornerRadius::same(2), t::TEAL);
+    }
+
+    let br = egui::Rect::from_center_size(Pos2::new(rect.left() + 22.0, rect.center().y), Vec2::splat(22.0));
+    match kind {
+        "codex" => draw_codex_badge(p, br),
+        "claude" => draw_claude_badge(p, br),
+        _ => draw_mcp_badge(p, br),
+    }
+
     p.text(
-        Pos2::new(tx, rect.center().y),
-        align,
+        Pos2::new(rect.left() + 40.0, rect.center().y - 6.5),
+        egui::Align2::LEFT_CENTER,
         label,
-        FontId::proportional(13.0),
+        FontId::proportional(12.5),
         if active { Color32::WHITE } else { t::TEXT },
+    );
+    p.text(
+        Pos2::new(rect.left() + 40.0, rect.center().y + 7.5),
+        egui::Align2::LEFT_CENTER,
+        sub,
+        FontId::proportional(10.0),
+        t::TEXT_FAINT,
     );
     if hov {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -2605,7 +2630,7 @@ fn agent_tab_button(ui: &mut egui::Ui, label: &str, active: bool, badge: Option<
     resp
 }
 
-/// Modal "Conectar a agentes" (Codex / ChatGPT, Claude, Antigravity / Otros).
+/// Panel de estudio "Puente MCP · VocalSynth" (layout propio de 2 columnas).
 fn agents_modal(ctx: &egui::Context, st: &mut Ui, bridge: &Bridge) {
     if ctx.input(|i| i.key_pressed(Key::Escape)) {
         st.show_agents = false;
@@ -2614,187 +2639,225 @@ fn agents_modal(ctx: &egui::Context, st: &mut Ui, bridge: &Bridge) {
     let mcp_url = bridge.mcp_url();
     let installed = is_mcp_cli_installed();
 
-    egui::Window::new("Conectar a agentes")
+    egui::Window::new("Puente MCP · VocalSynth")
         .title_bar(false)
         .collapsible(false)
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
-        .min_width(530.0)
-        .max_width(530.0)
+        .min_width(640.0)
+        .max_width(640.0)
         .frame(
             egui::Frame::default()
-                .fill(Color32::from_rgb(14, 15, 20))
-                .corner_radius(CornerRadius::same(14))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(48, 52, 68)))
-                .inner_margin(egui::Margin::same(18))
+                .fill(t::PANEL)
+                .corner_radius(CornerRadius::same(12))
+                .stroke(Stroke::new(1.0, t::ACCENT.gamma_multiply(0.55)))
+                .inner_margin(egui::Margin::same(16))
                 .shadow(egui::epaint::Shadow {
-                    offset: [0, 12],
-                    blur: 32,
+                    offset: [0, 14],
+                    blur: 36,
                     spread: 2,
-                    color: Color32::from_black_alpha(180),
+                    color: Color32::from_black_alpha(190),
                 }),
         )
         .show(ctx, |ui| {
-            // Cabecera con pestañas + cerrar
+            // Cabecera propia de VocalSynth
             ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                if agent_tab_button(ui, "Codex", st.agent_tab == AgentTab::Codex, Some("codex")).clicked() {
-                    st.agent_tab = AgentTab::Codex;
-                }
-                if agent_tab_button(ui, "Claude", st.agent_tab == AgentTab::Claude, Some("claude")).clicked() {
-                    st.agent_tab = AgentTab::Claude;
-                }
-                if agent_tab_button(ui, "Otros agentes", st.agent_tab == AgentTab::Other, None).clicked() {
-                    st.agent_tab = AgentTab::Other;
-                }
+                ui.vertical(|ui| {
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    ui.label(egui::RichText::new("Puente MCP · VocalSynth").size(15.0).strong().color(Color32::WHITE));
+                    ui.label(
+                        egui::RichText::new("Control directo de notas, letra, armonías, expresión y render desde tu agente")
+                            .size(11.0)
+                            .color(t::TEXT_DIM),
+                    );
+                });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let (r, resp) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::click());
+                    // Botón cerrar
+                    let (r, resp) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::click());
                     let c = r.center();
                     let col = if resp.hovered() { Color32::WHITE } else { t::TEXT_DIM };
-                    ui.painter().line_segment([Pos2::new(c.x - 5.0, c.y - 5.0), Pos2::new(c.x + 5.0, c.y + 5.0)], Stroke::new(1.6, col));
-                    ui.painter().line_segment([Pos2::new(c.x + 5.0, c.y - 5.0), Pos2::new(c.x - 5.0, c.y + 5.0)], Stroke::new(1.6, col));
+                    if resp.hovered() {
+                        ui.painter().rect_filled(r, CornerRadius::same(6), t::SURFACE_HI);
+                    }
+                    ui.painter().line_segment([Pos2::new(c.x - 4.5, c.y - 4.5), Pos2::new(c.x + 4.5, c.y + 4.5)], Stroke::new(1.5, col));
+                    ui.painter().line_segment([Pos2::new(c.x + 4.5, c.y - 4.5), Pos2::new(c.x - 4.5, c.y + 4.5)], Stroke::new(1.5, col));
                     if resp.clicked() {
                         st.show_agents = false;
                     }
+                    ui.add_space(6.0);
+                    // Cápsula de estado en vivo
+                    egui::Frame::default()
+                        .fill(t::BG)
+                        .corner_radius(CornerRadius::same(12))
+                        .stroke(Stroke::new(1.0, t::TEAL.gamma_multiply(0.45)))
+                        .inner_margin(egui::Margin::symmetric(10, 4))
+                        .show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                let (dr, _) = ui.allocate_exact_size(Vec2::splat(7.0), Sense::hover());
+                                ui.painter().circle_filled(dr.center(), 3.2, t::TEAL);
+                                ui.label(egui::RichText::new("Activo · 20 tools").size(10.5).color(t::TEAL));
+                            });
+                        });
                 });
             });
 
-            ui.add_space(10.0);
-            // Estado en vivo del puente MCP
-            egui::Frame::default()
-                .fill(Color32::from_rgb(20, 22, 30))
-                .corner_radius(CornerRadius::same(8))
-                .inner_margin(egui::Margin::symmetric(12, 7))
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        let (r, _) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
-                        ui.painter().circle_filled(r.center(), 4.0, t::OK);
-                        ui.label(egui::RichText::new(format!("MCP activo · {mcp_url}")).size(11.5).color(t::TEXT_DIM));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if installed {
-                                ui.label(egui::RichText::new("CLI vocalsynth-mcp listo").size(11.0).color(t::OK));
-                            } else if ui
-                                .add(
-                                    egui::Button::new(egui::RichText::new("Instalar vocalsynth-mcp").size(11.0).color(Color32::WHITE))
-                                        .fill(t::ACCENT)
-                                        .corner_radius(CornerRadius::same(6)),
-                                )
-                                .clicked()
-                            {
-                                match install_mcp_cli() {
-                                    Ok(p) => st.ok(format!("Comando instalado en {}", p.display())),
-                                    Err(e) => st.fail(format!("No se pudo instalar: {e:#}")),
-                                }
+            ui.add_space(12.0);
+            ui.separator();
+            ui.add_space(12.0);
+
+            // Cuerpo de 2 columnas: selector lateral + configuración y prompts
+            ui.horizontal_top(|ui| {
+                // Columna izquierda: lista de agentes + estado del binario CLI
+                egui::Frame::default()
+                    .fill(t::BG)
+                    .corner_radius(CornerRadius::same(10))
+                    .stroke(Stroke::new(1.0, t::BORDER))
+                    .inner_margin(egui::Margin::same(8))
+                    .show(ui, |ui| {
+                        ui.set_width(166.0);
+                        ui.label(egui::RichText::new("CLIENTES").size(9.5).color(t::TEXT_FAINT).strong());
+                        ui.add_space(6.0);
+                        if agent_sidebar_item(ui, "Codex", "OpenAI CLI / App", st.agent_tab == AgentTab::Codex, "codex").clicked() {
+                            st.agent_tab = AgentTab::Codex;
+                        }
+                        ui.add_space(4.0);
+                        if agent_sidebar_item(ui, "Claude", "Code / Desktop", st.agent_tab == AgentTab::Claude, "claude").clicked() {
+                            st.agent_tab = AgentTab::Claude;
+                        }
+                        ui.add_space(4.0);
+                        if agent_sidebar_item(ui, "Antigravity / Otros", "Stdio o HTTP MCP", st.agent_tab == AgentTab::Other, "mcp").clicked() {
+                            st.agent_tab = AgentTab::Other;
+                        }
+                        ui.add_space(16.0);
+                        ui.separator();
+                        ui.add_space(8.0);
+                        ui.label(egui::RichText::new("BINARIO STDIO").size(9.5).color(t::TEXT_FAINT).strong());
+                        ui.add_space(4.0);
+                        if installed {
+                            ui.horizontal(|ui| {
+                                let (dr, _) = ui.allocate_exact_size(Vec2::splat(7.0), Sense::hover());
+                                ui.painter().circle_filled(dr.center(), 3.2, t::OK);
+                                ui.label(egui::RichText::new("vocalsynth-mcp listo").size(10.5).color(t::OK));
+                            });
+                        } else if ui
+                            .add_sized(
+                                [ui.available_width(), 26.0],
+                                egui::Button::new(egui::RichText::new("Instalar vocalsynth-mcp").size(11.0).color(Color32::WHITE))
+                                    .fill(t::ACCENT)
+                                    .corner_radius(CornerRadius::same(6)),
+                            )
+                            .clicked()
+                        {
+                            match install_mcp_cli() {
+                                Ok(p) => st.ok(format!("Comando instalado en {}", p.display())),
+                                Err(e) => st.fail(format!("No se pudo instalar: {e:#}")),
                             }
-                        });
+                        }
                     });
+
+                ui.add_space(12.0);
+
+                // Columna derecha: conexión + prompts rápidos
+                ui.vertical(|ui| {
+                    ui.set_width(420.0);
+                    let snippet = r#"{"mcpServers":{"vocalsynth":{"command":"vocalsynth-mcp"}}}"#;
+                    match st.agent_tab {
+                        AgentTab::Codex => {
+                            copy_code_card(
+                                ui,
+                                ctx,
+                                st,
+                                "codex_cmd",
+                                "COMANDO CODEX CLI",
+                                "codex mcp add vocalsynth -- vocalsynth-mcp",
+                                "Copiar",
+                            );
+                            ui.add_space(8.0);
+                            copy_code_card(
+                                ui,
+                                ctx,
+                                st,
+                                "codex_url",
+                                "STREAMABLE HTTP MCP (SIN BINARIO)",
+                                &mcp_url,
+                                "Copiar URL",
+                            );
+                        }
+                        AgentTab::Claude => {
+                            copy_code_card(
+                                ui,
+                                ctx,
+                                st,
+                                "claude_cmd",
+                                "CLAUDE CODE CLI",
+                                "claude mcp add vocalsynth -- vocalsynth-mcp",
+                                "Copiar",
+                            );
+                            ui.add_space(8.0);
+                            copy_code_card(
+                                ui,
+                                ctx,
+                                st,
+                                "claude_json",
+                                "CLAUDE DESKTOP (claude_desktop_config.json)",
+                                snippet,
+                                "Copiar JSON",
+                            );
+                        }
+                        AgentTab::Other => {
+                            copy_code_card(
+                                ui,
+                                ctx,
+                                st,
+                                "other_json",
+                                "STDIO MCP (ANTIGRAVITY / CURSOR / WINDSURF)",
+                                snippet,
+                                "Copiar JSON",
+                            );
+                            ui.add_space(8.0);
+                            copy_code_card(
+                                ui,
+                                ctx,
+                                st,
+                                "other_url",
+                                "STREAMABLE HTTP MCP (URL DIRECTA)",
+                                &mcp_url,
+                                "Copiar URL",
+                            );
+                        }
+                    }
+
+                    ui.add_space(12.0);
+                    ui.label(egui::RichText::new("PROMPTS RÁPIDOS").size(10.0).color(t::TEXT_FAINT).strong());
+                    ui.add_space(6.0);
+                    copy_prompt_chip(
+                        ui,
+                        ctx,
+                        st,
+                        "p1",
+                        "Armonías",
+                        "Crea una línea vocal en Do menor a 110 BPM y 2 armonías.",
+                    );
+                    ui.add_space(5.0);
+                    copy_prompt_chip(
+                        ui,
+                        ctx,
+                        st,
+                        "p2",
+                        "Letra + Expr",
+                        "Genera letra en español, suaviza el aire y añade vibrato.",
+                    );
+                    ui.add_space(5.0);
+                    copy_prompt_chip(
+                        ui,
+                        ctx,
+                        st,
+                        "p3",
+                        "Coro WAV",
+                        "Crea un coro estéreo L/R, renderiza todas las voces y exporta WAV.",
+                    );
                 });
-
-            ui.add_space(14.0);
-
-            match st.agent_tab {
-                AgentTab::Codex => {
-                    ui.label(egui::RichText::new("Paso 1").size(14.0).strong().color(Color32::WHITE));
-                    ui.add_space(3.0);
-                    ui.label(
-                        egui::RichText::new("Registra VocalSynth en Codex CLI o en la app de escritorio ChatGPT / Codex con un solo comando:")
-                            .size(12.5)
-                            .color(t::TEXT_DIM),
-                    );
-                    ui.add_space(8.0);
-                    copy_code_box(ui, ctx, st, "codex_cmd", "codex mcp add vocalsynth -- vocalsynth-mcp", "Copiar");
-
-                    ui.add_space(14.0);
-                    ui.label(egui::RichText::new("Paso 2").size(14.0).strong().color(Color32::WHITE));
-                    ui.add_space(3.0);
-                    ui.label(
-                        egui::RichText::new("O si prefieres conectar por URL directa (Streamable HTTP MCP) sin binario:")
-                            .size(12.5)
-                            .color(t::TEXT_DIM),
-                    );
-                    ui.add_space(8.0);
-                    copy_code_box(ui, ctx, st, "codex_url", &mcp_url, "Copiar");
-                }
-                AgentTab::Claude => {
-                    ui.label(egui::RichText::new("Paso 1").size(14.0).strong().color(Color32::WHITE));
-                    ui.add_space(3.0);
-                    ui.label(
-                        egui::RichText::new("En Claude Code puedes añadir VocalSynth con un comando:")
-                            .size(12.5)
-                            .color(t::TEXT_DIM),
-                    );
-                    ui.add_space(8.0);
-                    copy_code_box(ui, ctx, st, "claude_cmd", "claude mcp add vocalsynth -- vocalsynth-mcp", "Copiar");
-
-                    ui.add_space(14.0);
-                    ui.label(egui::RichText::new("Paso 2").size(14.0).strong().color(Color32::WHITE));
-                    ui.add_space(3.0);
-                    ui.label(
-                        egui::RichText::new("En Claude Desktop añade esta entrada a claude_desktop_config.json:")
-                            .size(12.5)
-                            .color(t::TEXT_DIM),
-                    );
-                    ui.add_space(8.0);
-                    let snippet = r#"{"mcpServers":{"vocalsynth":{"command":"vocalsynth-mcp"}}}"#;
-                    copy_code_box(ui, ctx, st, "claude_json", snippet, "Copiar JSON");
-                }
-                AgentTab::Other => {
-                    ui.label(egui::RichText::new("Paso 1 · Stdio (Antigravity, Cursor, Windsurf)").size(14.0).strong().color(Color32::WHITE));
-                    ui.add_space(3.0);
-                    ui.label(
-                        egui::RichText::new("Pega esta configuración en el archivo mcp_config.json de tu agente:")
-                            .size(12.5)
-                            .color(t::TEXT_DIM),
-                    );
-                    ui.add_space(8.0);
-                    let snippet = r#"{"mcpServers":{"vocalsynth":{"command":"vocalsynth-mcp"}}}"#;
-                    copy_code_box(ui, ctx, st, "other_json", snippet, "Copiar JSON");
-
-                    ui.add_space(14.0);
-                    ui.label(egui::RichText::new("Paso 2 · Streamable HTTP MCP (URL directa)").size(14.0).strong().color(Color32::WHITE));
-                    ui.add_space(3.0);
-                    ui.label(
-                        egui::RichText::new("Cualquier agente con soporte HTTP MCP puede hablar directo con VocalSynth.app:")
-                            .size(12.5)
-                            .color(t::TEXT_DIM),
-                    );
-                    ui.add_space(8.0);
-                    copy_code_box(ui, ctx, st, "other_url", &mcp_url, "Copiar URL");
-                }
-            }
-
-            ui.add_space(16.0);
-            ui.label(egui::RichText::new("Paso 3").size(14.0).strong().color(Color32::WHITE));
-            ui.add_space(3.0);
-            ui.label(
-                egui::RichText::new("Empieza a crear con tu agente. Haz clic para copiar un prompt:")
-                    .size(12.5)
-                    .color(t::TEXT_DIM),
-            );
-            ui.add_space(8.0);
-            copy_prompt_row(
-                ui,
-                ctx,
-                st,
-                "p1",
-                "Crea una línea vocal principal en Do menor a 110 BPM y 2 armonías.",
-            );
-            ui.add_space(6.0);
-            copy_prompt_row(
-                ui,
-                ctx,
-                st,
-                "p2",
-                "Genera letra en español para la melodía, suaviza el aire y añade vibrato.",
-            );
-            ui.add_space(6.0);
-            copy_prompt_row(
-                ui,
-                ctx,
-                st,
-                "p3",
-                "Crea un coro estéreo L/R de la pista activa, renderiza y exporta el WAV.",
-            );
+            });
         });
 }
 
