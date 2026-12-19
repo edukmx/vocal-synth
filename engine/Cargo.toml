@@ -1,0 +1,47 @@
+[package]
+name = "vocalsynth-engine"
+version = "0.1.0"
+edition = "2021"
+description = "VocalSynth — motor de inferencia (Fase 0): API HTTP notas+letra -> wav"
+
+[dependencies]
+axum = "0.7"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+hound = "3"                 # codificar WAV
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# Llamadas al LLM de letras (DeepInfra, API compatible con OpenAI). TLS del sistema.
+ureq = { version = "2", default-features = false, features = ["json", "native-tls"] }
+native-tls = "0.2"
+
+# --- Inferencia ONNX ---
+# ort (ONNX Runtime). Opcional: el build normal del Mac no lo necesita.
+ort = { version = "=2.0.0-rc.15", optional = true, default-features = false }
+
+[features]
+# `onnx`: compila el módulo onnx con ONNX Runtime (CPU, multiplataforma; útil para cargar/validar en el Mac).
+onnx = ["dep:ort", "ort/std", "ort/download-binaries", "ort/tls-native"]
+# `cuda`: GPU en el PC. Úsalo allí: cargo build --release --features cuda
+cuda = ["onnx", "ort/cuda"]
+# `coreml`: GPU + Neural Engine del Mac. Las operaciones que CoreML no soporte caen a CPU.
+coreml = ["onnx", "ort/coreml"]
+
+[profile.release]
+opt-level = 3
+
+[[bin]]
+name = "vocalsynth-engine"
+path = "src/main.rs"
+
+[[bin]]
+name = "inspect"
+path = "src/bin/inspect.rs"
+required-features = ["onnx"]
+
+[[bin]]
+name = "render_test"
+path = "src/bin/render_test.rs"
+required-features = ["onnx"]

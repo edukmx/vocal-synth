@@ -1,0 +1,23 @@
+[package]
+name = "vocalsynth-client"
+version = "0.1.0"
+edition = "2021"
+description = "VocalSynth — cliente mínimo (Fase 1): melodía -> motor -> wav"
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2", default-features = false, features = ["json"] }
+vocalsynth-shared = { path = "../shared" }   # MIDI, contrato de la API, canción de texto
+
+[[bin]]
+name = "vocalsynth-client"
+path = "src/main.rs"
+
+[[bin]]
+name = "vocalsynth-mcp"
+path = "src/bin/vocalsynth_mcp.rs"
+
+[profile.release]
+opt-level = 3

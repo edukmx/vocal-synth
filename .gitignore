@@ -1,0 +1,28 @@
+# Compilados
+target/
+**/target/
+
+# Voces, modelos y descargas: pesan cientos de MB y algunas licencias no permiten redistribuirlos.
+voicebanks/
+_dl/
+*.onnx
+*.pth
+*.ckpt
+
+# Audio generado
+renders/
+*.wav
+
+# Entrenamiento RVC: el paquete del PC se regenera; el dataset se descarga allí
+_train/vocalset/
+_train/*.zip
+
+# Sistema y editores
+.DS_Store
+.idea/
+__pycache__/
+*.pyc
+
+# Secretos
+.env
+*.key

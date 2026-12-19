@@ -1,0 +1,45 @@
+[workspace]
+members = ["xtask"]
+
+[package]
+name = "vocalsynth-plugin"
+version = "0.1.0"
+edition = "2021"
+description = "VocalSynth — plugin (VST3/CLAP) y app standalone: MIDI + letra con LLM -> voz cantada"
+license = "GPL-3.0-or-later"   # por vst3-sys (ver THIRD_PARTY.md)
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "vocalsynth"
+path = "src/main.rs"
+
+[dependencies]
+# nih-plug no está en crates.io: fijado a un commit.
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683", features = ["standalone"] }
+nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683" }
+vocalsynth-shared = { path = "../shared" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+hound = "3"
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc = "0.2.7"
+cpal = "0.15.3"
+# Teclado MIDI en la app independiente (CoreMIDI); dentro de un DAW el MIDI lo da el host.
+midir = "0.11.2"
+cocoa = "0.24.1"
+
+[lints.rust]
+unexpected_cfgs = { level = "allow" }
+
+# Copia local de nih_plug_egui (ISC) con `EguiState::set_requested_size` público, para que la
+# ventana standalone se pueda redimensionar y poner en pantalla completa (ver src/window.rs).
+[patch."https://github.com/robbert-vdh/nih-plug.git"]
+nih_plug_egui = { path = "vendor/nih_plug_egui" }

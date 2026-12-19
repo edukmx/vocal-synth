@@ -1,0 +1,1 @@
+Estás en la carpeta VocalSynth-RVC-PC. Lee CLAUDE.md de esta carpeta y ejecútalo de principio a fin: entrena las dos voces RVC v2 (vocalset_f y vocalset_m) con Applio en la RTX 4070 y deja los .onnx en la carpeta salida\. Avísame solo si algo te bloquea o necesitas mi permiso.
