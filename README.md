@@ -4,6 +4,13 @@
 
 ![VocalSynth Studio](docs/assets/vocalsynth-studio.jpg)
 
+### Audio Demo
+
+Hear a 1:11 example synthesized locally with VocalSynth (English vocals):
+
+- **[Play Demo Video (MP4 · 1.6 MB)](docs/assets/vocalsynth-demo.mp4)** — opens the playable preview on GitHub.
+- **[Download Audio (MP3 · 1.4 MB)](docs/assets/vocalsynth-demo.mp3)** — 160 kbps stereo.
+
 > **Noncommercial License:** VocalSynth is source-available for personal, educational, research, and noncommercial use under the **[PolyForm Noncommercial License 1.0.0](LICENSE)**. Copyright © 2026 **Eduard Camacho (`edukmx`)**. Commercial use, resale, or paid redistribution is prohibited without explicit written permission from the owner.
 
 ---
