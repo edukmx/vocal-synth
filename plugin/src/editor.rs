@@ -115,9 +115,10 @@ struct Ui {
     fx_busy: std::collections::HashSet<u64>,
 }
 
-/// A track's audio with its effects: for which dry audio (`Arc` address) and settings.
+/// A track's audio with its effects: for which dry audio and settings. `Weak` holds the
+/// address (so a new render can never reuse it) without keeping the samples alive.
 struct FxDone {
-    src: usize,
+    src: std::sync::Weak<Track>,
     fx: crate::fx::TrackFx,
     track: Arc<Track>,
     wet: Option<Arc<crate::fx::Wet>>,
@@ -203,17 +204,32 @@ fn lyrics_of(song: &SongState, melody: &[MidiNote]) -> Lyrics {
     lyrics_of_text(&song.active().lyrics, melody)
 }
 
-fn build_audible_stems(st: &Ui, song: &SongState) -> Vec<MixStem> {
+/// Stems of the audible tracks. For playback (`exact` false) a track with effects uses the
+/// processed audio of its current render, even with slightly older settings while the new
+/// ones are processed. For export (`exact` true) effects always match the current settings:
+/// if they are not ready yet, they are processed here.
+fn build_audible_stems(st: &Ui, song: &SongState, exact: bool) -> Vec<MixStem> {
     song.audible_indices()
         .into_iter()
         .filter_map(|i| {
             let tr = &song.tracks[i];
             let audio = st.rendered.get(&tr.id)?.clone();
-            // with effects: the processed audio of this same render (while new settings are
-            // being processed, the previous ones keep sounding)
-            let done = tr.fx.any_on().then(|| st.fx_cache.get(&tr.id)).flatten().filter(|d| d.src == Arc::as_ptr(&audio) as usize);
-            Some(match done {
-                Some(d) => MixStem::new(d.track.clone(), tr.volume, tr.pan).with_wet(d.wet.clone(), tr.volume, tr.pan),
+            if !tr.fx.any_on() {
+                return Some(MixStem::new(audio, tr.volume, tr.pan));
+            }
+            let cached = st
+                .fx_cache
+                .get(&tr.id)
+                .filter(|d| std::ptr::eq(d.src.as_ptr(), Arc::as_ptr(&audio)) && (!exact || d.fx == tr.fx))
+                .map(|d| (d.track.clone(), d.wet.clone()));
+            let processed = cached.or_else(|| {
+                exact.then(|| {
+                    let (t, w) = crate::fx::process(&audio, &tr.fx);
+                    (Arc::new(t), w.map(Arc::new))
+                })
+            });
+            Some(match processed {
+                Some((t, w)) => MixStem::new(t, tr.volume, tr.pan).with_wet(w, tr.volume, tr.pan),
                 None => MixStem::new(audio, tr.volume, tr.pan),
             })
         })
@@ -235,8 +251,8 @@ fn update_fx(ctx: &egui::Context, st: &mut Ui, song: &SongState) {
             continue;
         }
         let Some(audio) = st.rendered.get(&tr.id).cloned() else { continue };
-        let src = Arc::as_ptr(&audio) as usize;
-        if st.fx_cache.get(&tr.id).is_some_and(|d| d.src == src && d.fx == tr.fx) {
+        let src = Arc::downgrade(&audio);
+        if st.fx_cache.get(&tr.id).is_some_and(|d| std::ptr::eq(d.src.as_ptr(), Arc::as_ptr(&audio)) && d.fx == tr.fx) {
             continue;
         }
         st.fx_busy.insert(tr.id);
@@ -250,7 +266,7 @@ fn update_fx(ctx: &egui::Context, st: &mut Ui, song: &SongState) {
 }
 
 fn publish_mix(st: &Ui, song: &SongState, shared: &Shared) {
-    shared.publish_mix(build_audible_stems(st, song));
+    shared.publish_mix(build_audible_stems(st, song, false));
 }
 
 pub fn create(params: Arc<VsParams>, shared: Arc<Shared>, bridge: Arc<Bridge>) -> Option<Box<dyn Editor>> {
@@ -311,7 +327,7 @@ pub fn create(params: Arc<VsParams>, shared: Arc<Shared>, bridge: Arc<Bridge>) -
         let active_curves = song.active().curves.clone();
         let ghosts = song.ghost_melodies();
         let lyrics = lyrics_of(&song, &melody);
-        let has_audio = !build_audible_stems(st, &song).is_empty();
+        let has_audio = !build_audible_stems(st, &song, false).is_empty();
 
         // Keyboard shortcuts: Space (play/stop), Cmd+N (new), Cmd+O (open), Cmd+S / Cmd+Shift+S
         // (save), Cmd+Z / Cmd+Shift+Z (undo / redo). While typing in a text box, Cmd+Z undoes text.
@@ -1024,7 +1040,7 @@ fn save_project_or_dialog(ctx: &egui::Context, st: &mut Ui, song: &mut SongState
 
 fn export_wav_to_path(st: &mut Ui, song: &SongState, path: &Path) {
     let path = if path.extension().is_none() { path.with_extension("wav") } else { path.to_path_buf() };
-    let stems = build_audible_stems(st, song);
+    let stems = build_audible_stems(st, song, true);
     if stems.is_empty() {
         st.fail(t!("No rendered tracks to export", "No hay pistas renderizadas para exportar"));
         return;
@@ -2493,26 +2509,6 @@ fn tracks_section(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut Ui, song: &mu
                         ui.painter().circle_filled(dot, 4.5, t::PANEL);
                         ui.painter().circle_filled(dot, 3.2, if tr_muted { t::TEXT_FAINT } else { col });
                         let singer_name = singer.map(|s| s.name.to_string()).unwrap_or_else(|| voice_short.clone());
-                        let label_resp = ui.add(
-                            egui::Label::new(
-                                egui::RichText::new(format!("{tr_name} · {singer_name}"))
-                                    .size(12.0)
-                                    .strong()
-                                    .color(if tr_muted { t::TEXT_FAINT } else if selected { Color32::WHITE } else { t::TEXT }),
-                            )
-                            .sense(Sense::click()),
-                        );
-                        if label_resp.clicked() {
-                            song.active_track = i;
-                            st.view.selected = None;
-                            st.view.editing = None;
-                        }
-                        if label_resp.hovered() {
-                            ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
-                        }
-
-                        ui.label(egui::RichText::new(format!("{n_notes}")).size(10.5).color(t::TEXT_FAINT))
-                            .on_hover_text(t!("notes in track", "notas en la pista"));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.spacing_mut().item_spacing.x = 3.0;
                             if n_tracks > 1 && ui.small_button("×").on_hover_text(t!("Delete track", "Eliminar pista")).clicked() {
@@ -2554,6 +2550,29 @@ fn tracks_section(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut Ui, song: &mu
                                 tr_mut.muted = !tr_mut.muted;
                                 st.mix_dirty = true;
                             }
+                            // name and note count take whatever the buttons leave (the row never widens the panel)
+                            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                                let label_resp = ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(format!("{tr_name} · {singer_name}"))
+                                            .size(12.0)
+                                            .strong()
+                                            .color(if tr_muted { t::TEXT_FAINT } else if selected { Color32::WHITE } else { t::TEXT }),
+                                    )
+                                    .sense(Sense::click())
+                                    .truncate(),
+                                )
+                                .on_hover_text(tf!("{} · {} — {} notes", "{} · {} — {} notas", tr_name, singer_name, n_notes));
+                                if label_resp.clicked() {
+                                    song.active_track = i;
+                                    st.view.selected = None;
+                                    st.view.editing = None;
+                                }
+                                if label_resp.hovered() {
+                                    ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
+                                }
+
+                            });
                         });
                     });
                 });
