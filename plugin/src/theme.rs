@@ -34,8 +34,8 @@ pub fn apply(ctx: &egui::Context) {
     v.faint_bg_color = SURFACE;
     v.override_text_color = Some(TEXT);
     v.selection.bg_fill = ACCENT.gamma_multiply(0.55);
-    v.selection.stroke = Stroke::new(1.0, ACCENT_HI);
-    v.window_stroke = Stroke::new(1.0, BORDER);
+    v.selection.stroke = Stroke::new(1.0_f32, ACCENT_HI);
+    v.window_stroke = Stroke::new(1.0_f32, BORDER);
     v.window_corner_radius = CornerRadius::same(10);
     v.menu_corner_radius = CornerRadius::same(8);
     v.popup_shadow = egui::Shadow { offset: [0, 6], blur: 18, spread: 0, color: Color32::from_black_alpha(120) };
@@ -44,20 +44,20 @@ pub fn apply(ctx: &egui::Context) {
         w.corner_radius = r;
     }
     v.widgets.noninteractive.bg_fill = PANEL;
-    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, BORDER);
-    v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, TEXT_DIM);
+    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, BORDER);
+    v.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, TEXT_DIM);
     v.widgets.inactive.bg_fill = BG;
     v.widgets.inactive.weak_bg_fill = SURFACE;
-    v.widgets.inactive.bg_stroke = Stroke::new(1.0, BORDER);
-    v.widgets.inactive.fg_stroke = Stroke::new(1.0, TEXT);
+    v.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, BORDER);
+    v.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, TEXT);
     v.widgets.hovered.bg_fill = SURFACE_HI;
     v.widgets.hovered.weak_bg_fill = SURFACE_HI;
-    v.widgets.hovered.bg_stroke = Stroke::new(1.0, ACCENT.gamma_multiply(0.7));
-    v.widgets.hovered.fg_stroke = Stroke::new(1.0, TEXT);
+    v.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, ACCENT.gamma_multiply(0.7));
+    v.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, TEXT);
     v.widgets.active.bg_fill = ACCENT;
     v.widgets.active.weak_bg_fill = ACCENT;
-    v.widgets.active.bg_stroke = Stroke::new(1.0, ACCENT_HI);
-    v.widgets.active.fg_stroke = Stroke::new(1.0, Color32::WHITE);
+    v.widgets.active.bg_stroke = Stroke::new(1.0_f32, ACCENT_HI);
+    v.widgets.active.fg_stroke = Stroke::new(1.0_f32, Color32::WHITE);
     v.widgets.open.weak_bg_fill = SURFACE_HI;
     v.slider_trailing_fill = true;
     ctx.set_visuals(v);
@@ -85,7 +85,7 @@ pub fn primary(text: &str) -> egui::Button<'static> {
 
 /// Subtle secondary button.
 pub fn ghost(text: &str) -> egui::Button<'static> {
-    egui::Button::new(egui::RichText::new(text.to_string()).color(TEXT_DIM)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, BORDER))
+    egui::Button::new(egui::RichText::new(text.to_string()).color(TEXT_DIM)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0_f32, BORDER))
 }
 
 /// Panel section body: flat, frameless, full width.
@@ -102,9 +102,9 @@ pub fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
 /// Selectable chip (styles).
 pub fn chip(ui: &mut egui::Ui, selected: bool, text: &str) -> egui::Response {
     let (fill, stroke, color) = if selected {
-        (ACCENT.gamma_multiply(0.25), Stroke::new(1.0, ACCENT), ACCENT_HI)
+        (ACCENT.gamma_multiply(0.25), Stroke::new(1.0_f32, ACCENT), ACCENT_HI)
     } else {
-        (Color32::TRANSPARENT, Stroke::new(1.0, BORDER), TEXT_DIM)
+        (Color32::TRANSPARENT, Stroke::new(1.0_f32, BORDER), TEXT_DIM)
     };
     ui.add(
         egui::Button::new(egui::RichText::new(text).size(12.0).color(color))
@@ -132,7 +132,7 @@ pub fn draw_icon(p: &egui::Painter, r: egui::Rect, icon: Icon, col: Color32) {
     use egui::{Pos2, Shape};
     let c = r.center();
     let s = r.width() * 0.5;
-    let st = Stroke::new(1.5, col);
+    let st = Stroke::new(1.5_f32, col);
     let pt = |x: f32, y: f32| Pos2::new(c.x + x * s, c.y + y * s);
     let arc = |cx: f32, cy: f32, rad: f32, a0: f32, a1: f32| -> Vec<Pos2> {
         (0..=16).map(|i| {
@@ -145,7 +145,7 @@ pub fn draw_icon(p: &egui::Painter, r: egui::Rect, icon: Icon, col: Color32) {
             // three stacked tracks, like sequencer lanes
             for (i, w) in [0.9f32, 0.6, 0.75].iter().enumerate() {
                 let y = -0.55 + i as f32 * 0.55;
-                p.line_segment([pt(-0.8, y), pt(-0.8 + 1.6 * w, y)], Stroke::new(2.2, col));
+                p.line_segment([pt(-0.8, y), pt(-0.8 + 1.6 * w, y)], Stroke::new(2.2_f32, col));
             }
         }
         Icon::Mic => {
@@ -226,7 +226,7 @@ pub fn section_header(
             } else {
                 vec![egui::pos2(c.x - k * 0.5, c.y - k), egui::pos2(c.x + k * 0.5, c.y), egui::pos2(c.x - k * 0.5, c.y + k)]
             };
-            ui.painter().add(egui::Shape::line(pts, Stroke::new(1.5, if cresp.hovered() { TEXT } else { TEXT_FAINT })));
+            ui.painter().add(egui::Shape::line(pts, Stroke::new(1.5_f32, if cresp.hovered() { TEXT } else { TEXT_FAINT })));
             if open {
                 trailing(ui);
             }

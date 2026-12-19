@@ -114,5 +114,7 @@ fn check_permissions(path: &std::path::Path) -> Result<()> {
             bail!("{} has permissions {:o}; run: chmod 600 {}", path.display(), mode & 0o777, path.display());
         }
     }
+    #[cfg(not(unix))]
+    let _ = path;
     Ok(())
 }

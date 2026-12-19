@@ -273,4 +273,11 @@ impl Vst3Plugin for VocalSynth {
 }
 
 nih_export_clap!(VocalSynth);
-nih_export_vst3!(VocalSynth);
+
+// Originates inside the external `vst3_com::vtable` macro expanded by `nih_export_vst3!`.
+// `unknown_lints` keeps older Rust toolchains (where this lint had another name) happy.
+#[allow(unknown_lints, semicolon_in_expressions_from_non_local_macros)]
+mod vst3_export {
+    use super::*;
+    nih_export_vst3!(VocalSynth);
+}

@@ -163,6 +163,8 @@ pub fn api_key() -> Result<Option<String>> {
             bail!("{} is readable by other users: run chmod 600", path.display());
         }
     }
+    #[cfg(not(unix))]
+    let _ = meta;
     let k = std::fs::read_to_string(&path).with_context(|| format!("read {}", path.display()))?;
     let k = k.trim().to_string();
     Ok((!k.is_empty()).then_some(k))

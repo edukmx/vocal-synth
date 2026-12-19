@@ -704,7 +704,7 @@ fn midi_settings_window(ctx: &egui::Context, st: &mut Ui) {
         .collapsible(false)
         .resizable(false)
         .anchor(Align2::LEFT_TOP, Vec2::new(300.0, 64.0))
-        .frame(egui::Frame::default().fill(t::PANEL).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(10)).inner_margin(egui::Margin::same(14)))
+        .frame(egui::Frame::default().fill(t::PANEL).stroke(Stroke::new(1.0_f32, t::BORDER)).corner_radius(CornerRadius::same(10)).inner_margin(egui::Margin::same(14)))
         .show(ctx, |ui| {
             ui.set_width(300.0);
             ui.label(egui::RichText::new(t!("INPUT", "ENTRADA")).size(10.0).color(t::TEXT_FAINT).strong());
@@ -1406,7 +1406,7 @@ fn paint_undo_arrow(p: &egui::Painter, c: Pos2, k: f32, col: Color32, mirror: bo
 fn draw_menu_icon(p: &egui::Painter, r: egui::Rect, icon: MenuIcon, col: Color32) {
     let c = r.center();
     let s = r.width() * 0.42;
-    let st = Stroke::new(1.4, col);
+    let st = Stroke::new(1.4_f32, col);
     match icon {
         MenuIcon::Undo | MenuIcon::Redo => {
             let _ = (s, &st);
@@ -1440,7 +1440,7 @@ fn draw_menu_icon(p: &egui::Painter, r: egui::Rect, icon: MenuIcon, col: Color32
             // Double sheet (Save As)
             let back = egui::Rect::from_center_size(c + Vec2::new(1.8, -1.8), Vec2::new(s * 1.35, s * 1.6));
             let front = egui::Rect::from_center_size(c + Vec2::new(-1.5, 1.5), Vec2::new(s * 1.35, s * 1.6));
-            p.rect_stroke(back, CornerRadius::same(2), Stroke::new(1.1, col.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+            p.rect_stroke(back, CornerRadius::same(2), Stroke::new(1.1_f32, col.gamma_multiply(0.6)), egui::StrokeKind::Inside);
             p.rect_filled(front, CornerRadius::same(2), t::SURFACE);
             p.rect_stroke(front, CornerRadius::same(2), st, egui::StrokeKind::Inside);
         }
@@ -1477,7 +1477,7 @@ fn draw_menu_icon(p: &egui::Painter, r: egui::Rect, icon: MenuIcon, col: Color32
             for (i, h) in [0.4_f32, 0.9, 0.65, 1.0, 0.45].iter().enumerate() {
                 let x = c.x - s * 0.8 + i as f32 * s * 0.4;
                 let hh = h * s * 0.8;
-                p.line_segment([Pos2::new(x, c.y - hh), Pos2::new(x, c.y + hh)], Stroke::new(1.6, col));
+                p.line_segment([Pos2::new(x, c.y - hh), Pos2::new(x, c.y + hh)], Stroke::new(1.6_f32, col));
             }
         }
         MenuIcon::Recent => {
@@ -1545,7 +1545,7 @@ fn top_bar(
 ) {
     egui::TopBottomPanel::top("top")
         .exact_height(60.0)
-        .frame(egui::Frame::default().fill(t::PANEL).inner_margin(egui::Margin::symmetric(16, 10)).stroke(Stroke::new(1.0, t::BORDER)))
+        .frame(egui::Frame::default().fill(t::PANEL).inner_margin(egui::Margin::symmetric(16, 10)).stroke(Stroke::new(1.0_f32, t::BORDER)))
         .show(ctx, |ui| {
             ui.horizontal_centered(|ui| {
                 // Compact layout for narrow windows so nothing overlaps:
@@ -1566,7 +1566,7 @@ fn top_bar(
                 for (i, h) in [0.35_f32, 0.7, 1.0, 0.55].iter().enumerate() {
                     let x = r.left() + 7.0 + i as f32 * 5.5;
                     let hh = h * 14.0;
-                    ui.painter().line_segment([Pos2::new(x, r.center().y - hh / 2.0), Pos2::new(x, r.center().y + hh / 2.0)], Stroke::new(2.5, Color32::WHITE));
+                    ui.painter().line_segment([Pos2::new(x, r.center().y - hh / 2.0), Pos2::new(x, r.center().y + hh / 2.0)], Stroke::new(2.5_f32, Color32::WHITE));
                 }
                 if !tight {
                     ui.label(egui::RichText::new("VocalSynth").size(17.0).strong());
@@ -1795,7 +1795,7 @@ fn top_bar(
 fn status_bar(ctx: &egui::Context, shared: &Shared, st: &Ui, song: &SongState) {
     egui::TopBottomPanel::bottom("status")
         .exact_height(28.0)
-        .frame(egui::Frame::default().fill(t::PANEL).inner_margin(egui::Margin::symmetric(14, 4)).stroke(Stroke::new(1.0, t::BORDER)))
+        .frame(egui::Frame::default().fill(t::PANEL).inner_margin(egui::Margin::symmetric(14, 4)).stroke(Stroke::new(1.0_f32, t::BORDER)))
         .show(ctx, |ui| {
             ui.horizontal_centered(|ui| {
                 if st.busy.is_some() {
@@ -1904,7 +1904,7 @@ fn singer_picker(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut Ui, song: &mut
                     let a = if resp.hovered() { 40 } else { 110 };
                     p.rect_filled(img_rect, CornerRadius::same(12), Color32::from_black_alpha(a));
                 }
-                let stroke = if selected { Stroke::new(2.0, t::ACCENT_HI) } else { Stroke::new(1.0, t::BORDER) };
+                let stroke = if selected { Stroke::new(2.0_f32, t::ACCENT_HI) } else { Stroke::new(1.0_f32, t::BORDER) };
                 p.rect_stroke(img_rect, CornerRadius::same(12), stroke, StrokeKind::Inside);
                 let name = info.map(|s| s.name.to_string()).unwrap_or_else(|| {
                     let mut c = b.chars();
@@ -1969,7 +1969,7 @@ fn side_panel(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &mut Song
     egui::SidePanel::left("side")
         .exact_width(310.0)
         .resizable(false)
-        .frame(egui::Frame::default().fill(t::PANEL).inner_margin(14.0).stroke(Stroke::new(1.0, t::BORDER)))
+        .frame(egui::Frame::default().fill(t::PANEL).inner_margin(14.0).stroke(Stroke::new(1.0_f32, t::BORDER)))
         .show(ctx, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 // --- Parallel vocal tracks (duets, chords, choirs) ---
@@ -2239,7 +2239,7 @@ fn copy_to_singer_menu(ui: &mut egui::Ui, st: &mut Ui, song: &mut SongState, src
 /// Copy icon (two overlapping sheets) painted over a button.
 fn paint_copy_icon(ui: &egui::Ui, r: Rect, col: Color32) {
     let p = ui.painter();
-    let s = Stroke::new(1.3, col);
+    let s = Stroke::new(1.3_f32, col);
     let c = r.center();
     p.rect_stroke(Rect::from_center_size(c + Vec2::new(-2.0, -2.0), Vec2::splat(8.0)), CornerRadius::same(2), s, StrokeKind::Middle);
     p.rect_filled(Rect::from_center_size(c + Vec2::new(2.0, 2.0), Vec2::splat(8.0)), CornerRadius::same(2), t::BG);
@@ -2283,7 +2283,7 @@ fn tracks_section(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut Ui, song: &mu
                 )
             };
             let fill = if selected { col.gamma_multiply(0.18) } else { Color32::TRANSPARENT };
-            let stroke = if selected { Stroke::new(1.0, col.gamma_multiply(0.6)) } else { Stroke::NONE };
+            let stroke = if selected { Stroke::new(1.0_f32, col.gamma_multiply(0.6)) } else { Stroke::NONE };
 
             egui::Frame::default()
                 .fill(fill)
@@ -2413,19 +2413,19 @@ fn tracks_section(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut Ui, song: &mu
                 .response
                 .on_hover_text(t!("Copy this track so another singer sings the same melody and lyrics", "Copia esta pista para que otra cantante cante la misma melodía y letra"));
             });
-            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(t!("+3rd", "+3ª")).size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(t!("Add major third (+4 semitones)", "Añade tercera mayor (+4 semitonos)")).clicked() {
+            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(t!("+3rd", "+3ª")).size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0_f32, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(t!("Add major third (+4 semitones)", "Añade tercera mayor (+4 semitonos)")).clicked() {
                 song.duplicate_track_transposed(src, 4, t!("Harmony +3rd", "Armonía +3ª"), 0.35, 0.08);
             }
-            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(t!("+m3", "+3ªm")).size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(t!("Add minor third (+3 semitones)", "Añade tercera menor (+3 semitonos)")).clicked() {
+            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(t!("+m3", "+3ªm")).size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0_f32, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(t!("Add minor third (+3 semitones)", "Añade tercera menor (+3 semitonos)")).clicked() {
                 song.duplicate_track_transposed(src, 3, t!("Harmony +m3", "Armonía +3ªm"), 0.35, 0.08);
             }
-            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(t!("+5th", "+5ª")).size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(t!("Add perfect fifth (+7 semitones)", "Añade quinta justa (+7 semitonos)")).clicked() {
+            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(t!("+5th", "+5ª")).size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0_f32, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(t!("Add perfect fifth (+7 semitones)", "Añade quinta justa (+7 semitonos)")).clicked() {
                 song.duplicate_track_transposed(src, 7, t!("Harmony +5th", "Armonía +5ª"), -0.35, -0.08);
             }
-            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(t!("+8va", "+8ª")).size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(t!("Add octave above (+12 semitones)", "Añade octava arriba (+12 semitonos)")).clicked() {
+            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(t!("+8va", "+8ª")).size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0_f32, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(t!("Add octave above (+12 semitones)", "Añade octava arriba (+12 semitonos)")).clicked() {
                 song.duplicate_track_transposed(src, 12, t!("Octave +8va", "Octava +8ª"), 0.0, -0.15);
             }
-            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(t!("+Choir L/R", "+Coro L/R")).size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(t!("Add stereo double choir (L/R) with subtle timbre variation", "Añade doble coro estéreo (L/R) con ligera variación de timbre")).clicked() {
+            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(t!("+Choir L/R", "+Coro L/R")).size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0_f32, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(t!("Add stereo double choir (L/R) with subtle timbre variation", "Añade doble coro estéreo (L/R) con ligera variación de timbre")).clicked() {
                 let l = song.duplicate_track_transposed(src, 0, t!("Choir L", "Coro L"), -0.65, -0.12);
                 song.tracks[l].expression.breathiness = (song.tracks[l].expression.breathiness + 4.0).clamp(-24.0, 24.0);
                 let r = song.duplicate_track_transposed(src, 0, t!("Choir R", "Coro R"), 0.65, 0.12);
@@ -2444,7 +2444,7 @@ fn tracks_section(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut Ui, song: &mu
                 (t!("−3rd", "−3ª"), -2, -0.25, 0.15, t!("Third below, diatonic to the scale", "Tercera por debajo, dentro de la escala")),
                 (t!("−8va", "−8ª"), -7, 0.0, 0.25, t!("Octave below (low reinforcement)", "Octava por debajo (refuerzo grave)")),
             ] {
-                if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(label).size(11.5).color(t::ACCENT_HI)).fill(t::ACCENT.gamma_multiply(0.12)).stroke(Stroke::new(1.0, t::ACCENT.gamma_multiply(0.5))).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(tip).clicked() {
+                if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(label).size(11.5).color(t::ACCENT_HI)).fill(t::ACCENT.gamma_multiply(0.12)).stroke(Stroke::new(1.0_f32, t::ACCENT.gamma_multiply(0.5))).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(tip).clicked() {
                     song.duplicate_track_diatonic(src, steps, from, tf!("Harmony {label}", "Armonía {label}"), pan, gd);
                     st.mix_dirty = true;
                 }
@@ -2514,7 +2514,7 @@ fn timbre_slider(
     // Neutral point tick
     p.line_segment(
         [Pos2::new(x_def, track.top() - 2.0), Pos2::new(x_def, track.bottom() + 2.0)],
-        Stroke::new(1.0, t::BORDER),
+        Stroke::new(1.0_f32, t::BORDER),
     );
 
     // Active fill from neutral point to current value
@@ -2530,7 +2530,7 @@ fn timbre_slider(
     let thumb_fill = if changed_from_default || resp.hovered() || resp.dragged() { Color32::WHITE } else { t::TEXT_DIM };
     p.circle_filled(Pos2::new(x_val, rect.center().y), r, thumb_fill);
     if resp.hovered() || resp.dragged() {
-        p.circle_stroke(Pos2::new(x_val, rect.center().y), r + 1.5, Stroke::new(1.5, accent.gamma_multiply(0.7)));
+        p.circle_stroke(Pos2::new(x_val, rect.center().y), r + 1.5, Stroke::new(1.5_f32, accent.gamma_multiply(0.7)));
     }
 
     resp.on_hover_text(tf!("{hint}\n(Double-click to reset)", "{hint}\n(Doble clic para restablecer)"));
@@ -2800,7 +2800,7 @@ fn speaker_icon(ui: &mut egui::Ui) {
             let t = -a + 2.0 * a * i as f32 / 10.0;
             Pos2::new(c.x + 1.0 + rad * t.cos(), c.y + rad * t.sin())
         }).collect();
-        ui.painter().add(egui::Shape::line(pts, Stroke::new(1.4, col)));
+        ui.painter().add(egui::Shape::line(pts, Stroke::new(1.4_f32, col)));
     }
 }
 
@@ -2830,12 +2830,12 @@ fn icon_button(ui: &mut egui::Ui, icon: TopIcon, primary: bool, enabled: bool) -
     } else if primary {
         (if hov { t::ACCENT_HI } else { t::ACCENT }, Stroke::NONE)
     } else {
-        (if hov { t::SURFACE_HI } else { Color32::TRANSPARENT }, Stroke::new(1.0, t::BORDER))
+        (if hov { t::SURFACE_HI } else { Color32::TRANSPARENT }, Stroke::new(1.0_f32, t::BORDER))
     };
     let fill = if enabled || (icon == TopIcon::Record && primary) { fill } else { fill.gamma_multiply(0.45) };
     p.rect(r, CornerRadius::same(8), fill, stroke, egui::StrokeKind::Inside);
     let col = if !enabled { t::TEXT_FAINT } else if primary || hov { Color32::WHITE } else { t::TEXT_DIM };
-    let st = Stroke::new(1.6, col);
+    let st = Stroke::new(1.6_f32, col);
     let c = r.center();
     match icon {
         TopIcon::Render | TopIcon::RenderAll => {
@@ -2844,11 +2844,11 @@ fn icon_button(ui: &mut egui::Ui, icon: TopIcon, primary: bool, enabled: bool) -
             for (i, h) in hs.iter().enumerate() {
                 let x = c.x - 6.0 + i as f32 * 3.0;
                 let hh = h * 11.0;
-                p.line_segment([Pos2::new(x, c.y - hh / 2.0 + 1.5), Pos2::new(x, c.y + hh / 2.0 + 1.5)], Stroke::new(1.8, col));
+                p.line_segment([Pos2::new(x, c.y - hh / 2.0 + 1.5), Pos2::new(x, c.y + hh / 2.0 + 1.5)], Stroke::new(1.8_f32, col));
             }
             let sp = Pos2::new(c.x + 6.5, c.y - 6.5);
-            p.line_segment([Pos2::new(sp.x - 3.0, sp.y), Pos2::new(sp.x + 3.0, sp.y)], Stroke::new(1.3, col));
-            p.line_segment([Pos2::new(sp.x, sp.y - 3.0), Pos2::new(sp.x, sp.y + 3.0)], Stroke::new(1.3, col));
+            p.line_segment([Pos2::new(sp.x - 3.0, sp.y), Pos2::new(sp.x + 3.0, sp.y)], Stroke::new(1.3_f32, col));
+            p.line_segment([Pos2::new(sp.x, sp.y - 3.0), Pos2::new(sp.x, sp.y + 3.0)], Stroke::new(1.3_f32, col));
             if icon == TopIcon::RenderAll {
                 // second layer: three dots underneath = multiple voices
                 for k in 0..3 {
@@ -2862,7 +2862,7 @@ fn icon_button(ui: &mut egui::Ui, icon: TopIcon, primary: bool, enabled: bool) -
                 let a = t0 * 5.0 + i as f32 / 16.0 * 4.4;
                 Pos2::new(c.x + 7.0 * a.cos(), c.y + 7.0 * a.sin())
             }).collect();
-            p.add(egui::Shape::line(pts, Stroke::new(2.0, col)));
+            p.add(egui::Shape::line(pts, Stroke::new(2.0_f32, col)));
             ui.ctx().request_repaint();
         }
         TopIcon::Export => {
@@ -2883,7 +2883,7 @@ fn icon_button(ui: &mut egui::Ui, icon: TopIcon, primary: bool, enabled: bool) -
                 let a = std::f32::consts::PI * (1.1 - 0.3 * k as f32);
                 p.circle_filled(Pos2::new(c.x + 4.4 * a.cos(), c.y - 4.4 * a.sin() + 1.0), 1.2, col);
             }
-            p.line_segment([Pos2::new(c.x - 2.0, c.y + 7.6), Pos2::new(c.x + 2.0, c.y + 7.6)], Stroke::new(2.0, col));
+            p.line_segment([Pos2::new(c.x - 2.0, c.y + 7.6), Pos2::new(c.x + 2.0, c.y + 7.6)], Stroke::new(2.0_f32, col));
         }
         TopIcon::Undo | TopIcon::Redo => {
             paint_undo_arrow(p, c, 1.0, col, icon == TopIcon::Redo);
@@ -2949,7 +2949,7 @@ fn volume_control(ui: &mut egui::Ui, params: &VsParams, setter: &ParamSetter, co
     // 0 dB mark
     let zero = param.preview_normalized(param.default_plain_value());
     let zx = rail.left() + rail.width() * zero;
-    p.line_segment([Pos2::new(zx, rail.top() - 4.0), Pos2::new(zx, rail.bottom() + 4.0)], Stroke::new(1.0, t::TEXT_FAINT));
+    p.line_segment([Pos2::new(zx, rail.top() - 4.0), Pos2::new(zx, rail.bottom() + 4.0)], Stroke::new(1.0_f32, t::TEXT_FAINT));
     let hov = resp.hovered() || resp.dragged();
     p.circle_filled(Pos2::new(x, rail.center().y), if hov { 7.0 } else { 6.0 }, Color32::WHITE);
     if hov {
@@ -2968,7 +2968,7 @@ fn draw_claude_badge(p: &egui::Painter, rect: egui::Rect) {
         let a = i as f32 * std::f32::consts::FRAC_PI_4;
         let dx = a.cos() * r;
         let dy = a.sin() * r;
-        p.line_segment([Pos2::new(c.x - dx, c.y - dy), Pos2::new(c.x + dx, c.y + dy)], Stroke::new(1.3, Color32::WHITE));
+        p.line_segment([Pos2::new(c.x - dx, c.y - dy), Pos2::new(c.x + dx, c.y + dy)], Stroke::new(1.3_f32, Color32::WHITE));
     }
 }
 
@@ -2979,7 +2979,7 @@ fn draw_codex_badge(p: &egui::Painter, rect: egui::Rect) {
     // Signature top-right glow of Codex's indigo/blue palette
     let glow = egui::Rect::from_min_max(Pos2::new(rect.center().x - 1.0, rect.top()), Pos2::new(rect.right(), rect.center().y + 1.0));
     p.rect_filled(glow, r, Color32::from_rgb(122, 157, 255).gamma_multiply(0.42));
-    p.rect_stroke(rect, r, Stroke::new(0.8, Color32::from_rgb(177, 167, 255).gamma_multiply(0.55)), egui::StrokeKind::Inside);
+    p.rect_stroke(rect, r, Stroke::new(0.8_f32, Color32::from_rgb(177, 167, 255).gamma_multiply(0.55)), egui::StrokeKind::Inside);
 
     let w = rect.width();
     let h = rect.height();
@@ -3002,10 +3002,10 @@ fn draw_codex_badge(p: &egui::Painter, rect: egui::Rect) {
 fn draw_mcp_badge(p: &egui::Painter, rect: egui::Rect) {
     let r = CornerRadius::same(5);
     p.rect_filled(rect, r, Color32::from_rgb(20, 48, 54));
-    p.rect_stroke(rect, r, Stroke::new(1.0, t::TEAL.gamma_multiply(0.7)), egui::StrokeKind::Inside);
+    p.rect_stroke(rect, r, Stroke::new(1.0_f32, t::TEAL.gamma_multiply(0.7)), egui::StrokeKind::Inside);
     let c = rect.center();
     let s = rect.width() * 0.19;
-    let st = Stroke::new(1.4, t::TEAL);
+    let st = Stroke::new(1.4_f32, t::TEAL);
     // `<`
     p.line_segment([Pos2::new(c.x - s * 0.9, c.y - s * 0.8), Pos2::new(c.x - s * 1.65, c.y)], st);
     p.line_segment([Pos2::new(c.x - s * 1.65, c.y), Pos2::new(c.x - s * 0.9, c.y + s * 0.8)], st);
@@ -3027,7 +3027,7 @@ fn connect_agents_button(ui: &mut egui::Ui, compact: bool) -> egui::Response {
     let bg = if hov { Color32::from_rgb(38, 34, 58) } else { t::BG };
     let border = if hov { t::ACCENT_HI } else { t::ACCENT.gamma_multiply(0.7) };
     p.rect_filled(rect, r, bg);
-    p.rect_stroke(rect, r, Stroke::new(1.1, border), egui::StrokeKind::Inside);
+    p.rect_stroke(rect, r, Stroke::new(1.1_f32, border), egui::StrokeKind::Inside);
 
     // Live indicator (teal dot with subtle halo)
     let dot = Pos2::new(rect.left() + 14.0, rect.center().y);
@@ -3037,9 +3037,9 @@ fn connect_agents_button(ui: &mut egui::Ui, compact: bool) -> egui::Response {
     // Compact MCP connection icon (two linked nodes)
     let n1 = Pos2::new(rect.left() + 27.0, rect.center().y - 3.0);
     let n2 = Pos2::new(rect.left() + 34.0, rect.center().y + 3.0);
-    p.line_segment([n1, n2], Stroke::new(1.2, t::ACCENT_HI));
+    p.line_segment([n1, n2], Stroke::new(1.2_f32, t::ACCENT_HI));
     p.circle_filled(n1, 2.2, t::ACCENT_HI);
-    p.circle_stroke(n2, 2.2, Stroke::new(1.2, Color32::WHITE));
+    p.circle_stroke(n2, 2.2, Stroke::new(1.2_f32, Color32::WHITE));
 
     if !compact {
         p.text(
@@ -3171,7 +3171,7 @@ fn install_prompt_card(ui: &mut egui::Ui, ctx: &egui::Context, st: &mut Ui, tag:
         t::ACCENT.gamma_multiply(0.6)
     };
     p.rect_filled(rect, CornerRadius::same(8), bg);
-    p.rect_stroke(rect, CornerRadius::same(8), Stroke::new(1.1, border), egui::StrokeKind::Inside);
+    p.rect_stroke(rect, CornerRadius::same(8), Stroke::new(1.1_f32, border), egui::StrokeKind::Inside);
 
     // Right button "Copy prompt" / "Copied"
     let btn_w = 104.0;
@@ -3212,14 +3212,14 @@ fn copy_with_feedback(ctx: &egui::Context, st: &mut Ui, tag: &'static str, text:
 /// Copy icon (two sheets) or, when just copied, a checkmark.
 fn copy_glyph(p: &egui::Painter, c: Pos2, col: Color32, bg: Color32, copied: bool) {
     if copied {
-        p.line_segment([Pos2::new(c.x - 4.5, c.y + 0.5), Pos2::new(c.x - 1.5, c.y + 3.5)], Stroke::new(1.6, col));
-        p.line_segment([Pos2::new(c.x - 1.5, c.y + 3.5), Pos2::new(c.x + 4.5, c.y - 3.5)], Stroke::new(1.6, col));
+        p.line_segment([Pos2::new(c.x - 4.5, c.y + 0.5), Pos2::new(c.x - 1.5, c.y + 3.5)], Stroke::new(1.6_f32, col));
+        p.line_segment([Pos2::new(c.x - 1.5, c.y + 3.5), Pos2::new(c.x + 4.5, c.y - 3.5)], Stroke::new(1.6_f32, col));
     } else {
         let back = egui::Rect::from_min_size(Pos2::new(c.x - 5.5, c.y - 5.5), Vec2::splat(8.0));
         let front = back.translate(Vec2::splat(3.0));
-        p.rect_stroke(back, CornerRadius::same(2), Stroke::new(1.2, col), egui::StrokeKind::Inside);
+        p.rect_stroke(back, CornerRadius::same(2), Stroke::new(1.2_f32, col), egui::StrokeKind::Inside);
         p.rect_filled(front, CornerRadius::same(2), bg);
-        p.rect_stroke(front, CornerRadius::same(2), Stroke::new(1.2, col), egui::StrokeKind::Inside);
+        p.rect_stroke(front, CornerRadius::same(2), Stroke::new(1.2_f32, col), egui::StrokeKind::Inside);
     }
 }
 
@@ -3246,7 +3246,7 @@ fn code_field(ui: &mut egui::Ui, ctx: &egui::Context, st: &mut Ui, tag: &'static
     };
     let p = ui.painter();
     p.rect_filled(rect, CornerRadius::same(7), bg);
-    p.rect_stroke(rect, CornerRadius::same(7), Stroke::new(1.0, border), egui::StrokeKind::Inside);
+    p.rect_stroke(rect, CornerRadius::same(7), Stroke::new(1.0_f32, border), egui::StrokeKind::Inside);
     let clip = egui::Rect::from_min_max(Pos2::new(rect.left() + 12.0, rect.top()), Pos2::new(rect.right() - 40.0, rect.bottom()));
     let top = rect.center().y - galley.size().y / 2.0;
     p.with_clip_rect(clip.intersect(p.clip_rect())).galley(Pos2::new(rect.left() + 12.0, top), galley, t::TEAL);
@@ -3295,7 +3295,7 @@ fn prompt_row(ui: &mut egui::Ui, ctx: &egui::Context, st: &mut Ui, tag: &'static
     };
     copy_glyph(p, Pos2::new(rect.right() - 16.0, first_line), icon_col, bg, copied);
     if !last && !hov {
-        p.line_segment([Pos2::new(rect.left() + 8.0, rect.bottom()), Pos2::new(rect.right() - 8.0, rect.bottom())], Stroke::new(1.0, t::BORDER.gamma_multiply(0.7)));
+        p.line_segment([Pos2::new(rect.left() + 8.0, rect.bottom()), Pos2::new(rect.right() - 8.0, rect.bottom())], Stroke::new(1.0_f32, t::BORDER.gamma_multiply(0.7)));
     }
     if hov {
         ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -3376,7 +3376,7 @@ fn agents_modal(ctx: &egui::Context, st: &mut Ui, bridge: &Bridge) {
             egui::Frame::default()
                 .fill(t::PANEL)
                 .corner_radius(CornerRadius::same(12))
-                .stroke(Stroke::new(1.0, t::BORDER))
+                .stroke(Stroke::new(1.0_f32, t::BORDER))
                 .inner_margin(egui::Margin::same(20))
                 .shadow(egui::epaint::Shadow { offset: [0, 14], blur: 36, spread: 2, color: Color32::from_black_alpha(190) }),
         )
@@ -3413,8 +3413,8 @@ fn agents_modal(ctx: &egui::Context, st: &mut Ui, bridge: &Bridge) {
                         ui.painter().rect_filled(r, CornerRadius::same(6), t::SURFACE_HI);
                         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                     }
-                    ui.painter().line_segment([Pos2::new(c.x - 5.0, c.y - 5.0), Pos2::new(c.x + 5.0, c.y + 5.0)], Stroke::new(1.5, col));
-                    ui.painter().line_segment([Pos2::new(c.x + 5.0, c.y - 5.0), Pos2::new(c.x - 5.0, c.y + 5.0)], Stroke::new(1.5, col));
+                    ui.painter().line_segment([Pos2::new(c.x - 5.0, c.y - 5.0), Pos2::new(c.x + 5.0, c.y + 5.0)], Stroke::new(1.5_f32, col));
+                    ui.painter().line_segment([Pos2::new(c.x + 5.0, c.y - 5.0), Pos2::new(c.x - 5.0, c.y + 5.0)], Stroke::new(1.5_f32, col));
                     if resp.on_hover_text(t!("Close (Esc)", "Cerrar (Esc)")).clicked() {
                         st.show_agents = false;
                     }
@@ -3423,7 +3423,7 @@ fn agents_modal(ctx: &egui::Context, st: &mut Ui, bridge: &Bridge) {
 
             ui.add_space(14.0);
             let y = ui.cursor().top();
-            ui.painter().hline(ui.max_rect().x_range(), y, Stroke::new(1.0, t::BORDER));
+            ui.painter().hline(ui.max_rect().x_range(), y, Stroke::new(1.0_f32, t::BORDER));
             ui.add_space(16.0);
 
             let body_top = ui.cursor().top();
@@ -3514,7 +3514,7 @@ fn agents_modal(ctx: &egui::Context, st: &mut Ui, bridge: &Bridge) {
                 });
             });
             let r = body.response.rect;
-            ui.painter().vline(divider_x, body_top..=r.bottom(), Stroke::new(1.0, t::BORDER));
+            ui.painter().vline(divider_x, body_top..=r.bottom(), Stroke::new(1.0_f32, t::BORDER));
         });
 }
 

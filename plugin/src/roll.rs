@@ -353,7 +353,7 @@ fn peaks(track: &Track) -> Vec<f32> {
 fn draw_tool_icon(p: &egui::Painter, rect: Rect, tool: ExprTool, color: Color32) {
     let c = rect.center();
     let s = rect.width().min(rect.height()) * 0.36;
-    let st = Stroke::new(1.5, color);
+    let st = Stroke::new(1.5_f32, color);
     match tool {
         ExprTool::Breathiness => {
             // Three wavy breath lines
@@ -384,7 +384,7 @@ fn draw_tool_icon(p: &egui::Painter, rect: Rect, tool: ExprTool, color: Color32)
             for (k, h) in [0.45_f32, 0.75, 1.0].iter().enumerate() {
                 let x = c.x - s * 0.65 + k as f32 * s * 0.65;
                 let top = c.y + s * 0.7 - h * s * 1.4;
-                p.line_segment([Pos2::new(x, c.y + s * 0.7), Pos2::new(x, top)], Stroke::new(2.2, color));
+                p.line_segment([Pos2::new(x, c.y + s * 0.7), Pos2::new(x, top)], Stroke::new(2.2_f32, color));
             }
         }
         ExprTool::Attenuation => {
@@ -548,7 +548,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
     for b in b0..=b1 {
         let x = x_of(b as f32);
         if b.rem_euclid(4) == 0 {
-            hp.line_segment([Pos2::new(x, ruler.top() + 4.0), Pos2::new(x, ruler.bottom())], Stroke::new(1.0, t::TEXT_FAINT));
+            hp.line_segment([Pos2::new(x, ruler.top() + 4.0), Pos2::new(x, ruler.bottom())], Stroke::new(1.0_f32, t::TEXT_FAINT));
             let bar_num = b.div_euclid(4) + 1;
             let lbl = if show_secs && b >= 0 {
                 let secs = (b as f64 * spb).round() as i64;
@@ -558,10 +558,10 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             };
             hp.text(Pos2::new(x + 4.0, ruler.top() + 4.0), Align2::LEFT_TOP, lbl, FontId::proportional(11.0), t::TEXT_DIM);
         } else {
-            hp.line_segment([Pos2::new(x, ruler.bottom() - 6.0), Pos2::new(x, ruler.bottom())], Stroke::new(1.0, t::TEXT_FAINT));
+            hp.line_segment([Pos2::new(x, ruler.bottom() - 6.0), Pos2::new(x, ruler.bottom())], Stroke::new(1.0_f32, t::TEXT_FAINT));
         }
     }
-    painter.line_segment([Pos2::new(rect.left(), ruler.bottom()), Pos2::new(rect.right(), ruler.bottom())], Stroke::new(1.0, t::BORDER));
+    painter.line_segment([Pos2::new(rect.left(), ruler.bottom()), Pos2::new(rect.right(), ruler.bottom())], Stroke::new(1.0_f32, t::BORDER));
     painter.text(Pos2::new(rect.left() + 10.0, chords_bar.center().y), Align2::LEFT_CENTER, t!("CHORDS", "ACORDES"), FontId::proportional(9.5), t::TEXT_FAINT);
     for (s, e, name) in inp.chords {
         let cr = Rect::from_min_max(
@@ -569,10 +569,10 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             Pos2::new(x_of(beat_of(*e)) - 2.0, chords_bar.bottom() - 3.0),
         );
         hp.rect_filled(cr, CornerRadius::same(5), t::TEAL.gamma_multiply(0.16));
-        hp.rect_stroke(cr, CornerRadius::same(5), Stroke::new(1.0, t::TEAL.gamma_multiply(0.45)), StrokeKind::Inside);
+        hp.rect_stroke(cr, CornerRadius::same(5), Stroke::new(1.0_f32, t::TEAL.gamma_multiply(0.45)), StrokeKind::Inside);
         hp.text(Pos2::new(cr.left() + 7.0, cr.center().y), Align2::LEFT_CENTER, name, FontId::proportional(12.0), t::TEAL);
     }
-    painter.line_segment([Pos2::new(rect.left(), header.bottom()), Pos2::new(rect.right(), header.bottom())], Stroke::new(1.0, t::BORDER));
+    painter.line_segment([Pos2::new(rect.left(), header.bottom()), Pos2::new(rect.right(), header.bottom())], Stroke::new(1.0_f32, t::BORDER));
 
     let ruler_resp = ui.interact(ruler, ui.id().with("ruler"), Sense::click_and_drag());
     if ruler_resp.clicked() || ruler_resp.dragged() {
@@ -628,7 +628,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
                 painter.circle_filled(av_r.center(), av / 2.0, t::SURFACE_HI);
             }
         }
-        painter.circle_stroke(av_r.center(), av / 2.0 + 1.0, Stroke::new(1.5, if lane.muted { t::TEXT_FAINT } else { col }));
+        painter.circle_stroke(av_r.center(), av / 2.0 + 1.0, Stroke::new(1.5_f32, if lane.muted { t::TEXT_FAINT } else { col }));
         let tx = av_r.right() + 6.0;
         let max_chars = ((wave_head.right() - tx - 4.0) / 5.6).max(3.0) as usize;
         let short_name: String = lane.name.chars().take(max_chars).collect();
@@ -649,11 +649,11 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             let bar = b.rem_euclid(4) == 0;
             wp.line_segment(
                 [Pos2::new(x, wave_area.top()), Pos2::new(x, wave_area.bottom())],
-                Stroke::new(1.0, if bar { t::GRID_BAR.gamma_multiply(0.55) } else { t::GRID_BEAT.gamma_multiply(0.3) }),
+                Stroke::new(1.0_f32, if bar { t::GRID_BAR.gamma_multiply(0.55) } else { t::GRID_BEAT.gamma_multiply(0.3) }),
             );
         }
         let mid_y = wave_area.center().y;
-        wp.line_segment([Pos2::new(wave_area.left(), mid_y), Pos2::new(wave_area.right(), mid_y)], Stroke::new(1.0, t::BORDER.gamma_multiply(0.5)));
+        wp.line_segment([Pos2::new(wave_area.left(), mid_y), Pos2::new(wave_area.right(), mid_y)], Stroke::new(1.0_f32, t::BORDER.gamma_multiply(0.5)));
 
         // Lane pieces (blocks). The one being dragged is drawn shifted by `off_s`.
         let dragging = view.clip_drag.filter(|d| d.0 == li);
@@ -684,7 +684,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             wp.rect_stroke(
                 *r,
                 CornerRadius::same(5),
-                Stroke::new(if moving { 1.5 } else { 1.0 }, clip_col.gamma_multiply(if moving { 0.9 } else { 0.4 })),
+                Stroke::new(if moving { 1.5 } else { 1.0_f32 }, clip_col.gamma_multiply(if moving { 0.9 } else { 0.4 })),
                 StrokeKind::Inside,
             );
         }
@@ -717,7 +717,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
                     let v = pk.get(a..b.min(pk.len())).map(|s| s.iter().fold(0.0_f32, |m, x| m.max(*x))).unwrap_or(0.0);
                     if v > 0.002 {
                         let h = (v.sqrt() * half).max(0.5);
-                        wp.line_segment([Pos2::new(x, mid_y - h), Pos2::new(x, mid_y + h)], Stroke::new(1.0, stroke_col));
+                        wp.line_segment([Pos2::new(x, mid_y - h), Pos2::new(x, mid_y + h)], Stroke::new(1.0_f32, stroke_col));
                     }
                     x += 1.0;
                 }
@@ -822,15 +822,15 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             }
         }
         if li + 1 < n_lanes {
-            painter.line_segment([Pos2::new(wave_r.left(), ly1), Pos2::new(wave_r.right(), ly1)], Stroke::new(1.0, t::BORDER));
+            painter.line_segment([Pos2::new(wave_r.left(), ly1), Pos2::new(wave_r.right(), ly1)], Stroke::new(1.0_f32, t::BORDER));
         }
     }
-    painter.line_segment([Pos2::new(grid.left(), wave_r.top()), Pos2::new(grid.left(), wave_r.bottom())], Stroke::new(1.0, t::BORDER));
-    painter.line_segment([Pos2::new(rect.left(), wave_r.bottom()), Pos2::new(rect.right(), wave_r.bottom())], Stroke::new(1.0, t::BORDER));
+    painter.line_segment([Pos2::new(grid.left(), wave_r.top()), Pos2::new(grid.left(), wave_r.bottom())], Stroke::new(1.0_f32, t::BORDER));
+    painter.line_segment([Pos2::new(rect.left(), wave_r.bottom()), Pos2::new(rect.right(), wave_r.bottom())], Stroke::new(1.0_f32, t::BORDER));
 
     // --- 3) Per-note expression icon toolbar (ACE Studio style) ---
     painter.rect_filled(toolbar_r, 0.0, t::PANEL);
-    painter.line_segment([Pos2::new(rect.left(), toolbar_r.bottom()), Pos2::new(rect.right(), toolbar_r.bottom())], Stroke::new(1.0, t::BORDER));
+    painter.line_segment([Pos2::new(rect.left(), toolbar_r.bottom()), Pos2::new(rect.right(), toolbar_r.bottom())], Stroke::new(1.0_f32, t::BORDER));
     let mut tb_ui = ui.new_child(egui::UiBuilder::new().max_rect(toolbar_r.shrink2(Vec2::new(8.0, 3.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
     tb_ui.spacing_mut().item_spacing.x = 4.0;
     tb_ui.label(egui::RichText::new(t!("NOTE", "NOTA")).size(9.5).color(t::TEXT_FAINT).strong());
@@ -849,7 +849,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
         } else {
             t::SURFACE
         };
-        let stroke = if active { Stroke::new(1.2, color) } else { Stroke::new(1.0, t::BORDER) };
+        let stroke = if active { Stroke::new(1.2_f32, color) } else { Stroke::new(1.0_f32, t::BORDER) };
         tb_ui.painter().rect_filled(btn_r, CornerRadius::same(6), fill);
         tb_ui.painter().rect_stroke(btn_r, CornerRadius::same(6), stroke, StrokeKind::Inside);
         draw_tool_icon(tb_ui.painter(), btn_r, tool, if active || has_val { color } else { t::TEXT_DIM });
@@ -878,7 +878,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             egui::RichText::new(tf!("Lyric:  {}", "Letra:  {}", if tok.is_empty() { "—" } else { tok.as_str() })).size(12.0).color(Color32::WHITE),
         )
         .fill(t::ACCENT.gamma_multiply(0.35))
-        .stroke(Stroke::new(1.0, t::ACCENT))
+        .stroke(Stroke::new(1.0_f32, t::ACCENT))
         .corner_radius(CornerRadius::same(6));
         if tb_ui.add_enabled(!inp.locked, lyric_btn).on_hover_text(t!("Change this note's lyric (double-click the note or press Enter). Tab moves to the next note; '+' extends the previous syllable", "Cambiar la letra de esta nota (doble clic en la nota o Enter). Tab pasa a la siguiente; «+» alarga la sílaba anterior")).clicked() {
             view.editing = Some((sel_idx, tok, true));
@@ -911,7 +911,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
         let to_x = |v: f32| srect.left() + ((v - lo) / (hi - lo)).clamp(0.0, 1.0) * srect.width();
         let xv = to_x(val);
         let xd = to_x(def);
-        sp.line_segment([Pos2::new(xd, tr.top() - 2.0), Pos2::new(xd, tr.bottom() + 2.0)], Stroke::new(1.0, t::BORDER));
+        sp.line_segment([Pos2::new(xd, tr.top() - 2.0), Pos2::new(xd, tr.bottom() + 2.0)], Stroke::new(1.0_f32, t::BORDER));
         if (xv - xd).abs() > 0.5 {
             sp.rect_filled(Rect::from_min_max(Pos2::new(xv.min(xd), tr.top()), Pos2::new(xv.max(xd), tr.bottom())), CornerRadius::same(3), color);
         }
@@ -948,18 +948,18 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
         let black = matches!(p.rem_euclid(12), 1 | 3 | 6 | 8 | 10);
         gp.rect_filled(row, 0.0, if black { t::ROW_BLACK } else { t::ROW_WHITE });
         if p.rem_euclid(12) == 0 {
-            gp.line_segment([Pos2::new(grid.left(), y + view.row_h), Pos2::new(grid.right(), y + view.row_h)], Stroke::new(1.0, t::GRID_BEAT));
+            gp.line_segment([Pos2::new(grid.left(), y + view.row_h), Pos2::new(grid.right(), y + view.row_h)], Stroke::new(1.0_f32, t::GRID_BEAT));
         }
     }
     let sub = view.px_per_beat > 70.0;
     for b in b0..=b1 {
         let x = x_of(b as f32);
         let bar = b.rem_euclid(4) == 0;
-        gp.line_segment([Pos2::new(x, grid.top()), Pos2::new(x, grid.bottom())], Stroke::new(1.0, if bar { t::GRID_BAR } else { t::GRID_BEAT }));
+        gp.line_segment([Pos2::new(x, grid.top()), Pos2::new(x, grid.bottom())], Stroke::new(1.0_f32, if bar { t::GRID_BAR } else { t::GRID_BEAT }));
         if sub {
             for q in 1..4 {
                 let xq = x_of(b as f32 + q as f32 / 4.0);
-                gp.line_segment([Pos2::new(xq, grid.top()), Pos2::new(xq, grid.bottom())], Stroke::new(1.0, t::GRID_BEAT.gamma_multiply(0.5)));
+                gp.line_segment([Pos2::new(xq, grid.top()), Pos2::new(xq, grid.bottom())], Stroke::new(1.0_f32, t::GRID_BEAT.gamma_multiply(0.5)));
             }
         }
     }
@@ -1087,7 +1087,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             let y = y_of(n.midi as f32);
             let nr = Rect::from_min_max(Pos2::new(x0, y + 2.0), Pos2::new(x1.max(x0 + 4.0), y + view.row_h - 2.0));
             gp.rect_filled(nr, CornerRadius::same(4), gcol.gamma_multiply(0.18));
-            gp.rect_stroke(nr, CornerRadius::same(4), Stroke::new(1.0, gcol.gamma_multiply(0.45)), StrokeKind::Inside);
+            gp.rect_stroke(nr, CornerRadius::same(4), Stroke::new(1.0_f32, gcol.gamma_multiply(0.45)), StrokeKind::Inside);
         }
     }
 
@@ -1106,7 +1106,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
         let y = y_of(midi as f32);
         let nr = Rect::from_min_max(Pos2::new(x0, y + 2.0), Pos2::new(x1.max(x0 + 4.0), y + view.row_h - 2.0));
         gp.rect_filled(nr, CornerRadius::same(4), rec_red.gamma_multiply(0.75));
-        gp.rect_stroke(nr, CornerRadius::same(4), Stroke::new(1.0, rec_red), StrokeKind::Inside);
+        gp.rect_stroke(nr, CornerRadius::same(4), Stroke::new(1.0_f32, rec_red), StrokeKind::Inside);
     }
 
     // --- Draw notes (with visual indicators for vibrato, pitch cents, and edge handles) ---
@@ -1122,7 +1122,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             gp.rect_filled(nr, CornerRadius::same(4), fill);
             gp.line_segment(
                 [Pos2::new(nr.left() + 3.0, nr.top() + 0.5), Pos2::new(nr.right() - 3.0, nr.top() + 0.5)],
-                Stroke::new(1.0, Color32::from_white_alpha(60)),
+                Stroke::new(1.0_f32, Color32::from_white_alpha(60)),
             );
 
             // Vibrato wave inside the note when vibrato > 0
@@ -1138,7 +1138,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
                         Pos2::new(x, y)
                     })
                     .collect();
-                gp.add(egui::Shape::line(pts, Stroke::new(1.2, ExprTool::Vibrato.color().gamma_multiply(0.9))));
+                gp.add(egui::Shape::line(pts, Stroke::new(1.2_f32, ExprTool::Vibrato.color().gamma_multiply(0.9))));
             }
 
             // Indicator dot when the note has custom expression
@@ -1149,11 +1149,11 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             // Visual resize handles on left/right edges when selected or hovered
             if (selected || is_hovered) && nr.width() >= 18.0 {
                 let gcol = Color32::from_white_alpha(150);
-                gp.line_segment([Pos2::new(nr.left() + 3.5, nr.top() + 4.0), Pos2::new(nr.left() + 3.5, nr.bottom() - 4.0)], Stroke::new(1.2, gcol));
-                gp.line_segment([Pos2::new(nr.right() - 3.5, nr.top() + 4.0), Pos2::new(nr.right() - 3.5, nr.bottom() - 4.0)], Stroke::new(1.2, gcol));
+                gp.line_segment([Pos2::new(nr.left() + 3.5, nr.top() + 4.0), Pos2::new(nr.left() + 3.5, nr.bottom() - 4.0)], Stroke::new(1.2_f32, gcol));
+                gp.line_segment([Pos2::new(nr.right() - 3.5, nr.top() + 4.0), Pos2::new(nr.right() - 3.5, nr.bottom() - 4.0)], Stroke::new(1.2_f32, gcol));
             }
             if selected {
-                gp.rect_stroke(nr, CornerRadius::same(4), Stroke::new(1.5, Color32::WHITE), StrokeKind::Outside);
+                gp.rect_stroke(nr, CornerRadius::same(4), Stroke::new(1.5_f32, Color32::WHITE), StrokeKind::Outside);
             }
 
             let tok = inp.tokens.get(i).map(String::as_str).unwrap_or("");
@@ -1191,7 +1191,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             let txt = tf!("{} · {:.2} beats", "{} · {:.2} pulsos", note_name(midi), beat_of(dur_s));
             let bg = Rect::from_min_size(Pos2::new(nr.left(), (nr.top() - 22.0).max(grid.top() + 2.0)), Vec2::new(112.0, 18.0));
             gp.rect_filled(bg, CornerRadius::same(4), t::PANEL.gamma_multiply(0.95));
-            gp.rect_stroke(bg, CornerRadius::same(4), Stroke::new(1.0, t::ACCENT), StrokeKind::Inside);
+            gp.rect_stroke(bg, CornerRadius::same(4), Stroke::new(1.0_f32, t::ACCENT), StrokeKind::Inside);
             gp.text(bg.center(), Align2::CENTER_CENTER, txt, FontId::monospace(10.5), Color32::WHITE);
         }
     }
@@ -1342,12 +1342,12 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             kp.text(Pos2::new(keys.right() - 5.0, key.center().y), Align2::RIGHT_CENTER, note_name(p as u8), FontId::proportional(10.0), Color32::from_rgb(0x40, 0x41, 0x4c));
         }
     }
-    painter.line_segment([Pos2::new(keys.right(), keys.top()), Pos2::new(keys.right(), keys.bottom())], Stroke::new(1.0, t::BORDER));
+    painter.line_segment([Pos2::new(keys.right(), keys.top()), Pos2::new(keys.right(), keys.bottom())], Stroke::new(1.0_f32, t::BORDER));
 
     // --- Bottom continuous curves lane (Phase 3: pencil for pitch, breathiness, energy, tension) ---
     if view.show_curves && curve_r.height() > 24.0 {
         painter.rect_filled(curve_r, 0.0, t::PANEL);
-        painter.line_segment([Pos2::new(curve_r.left(), curve_r.top()), Pos2::new(curve_r.right(), curve_r.top())], Stroke::new(1.5, t::BORDER));
+        painter.line_segment([Pos2::new(curve_r.left(), curve_r.top()), Pos2::new(curve_r.right(), curve_r.top())], Stroke::new(1.5_f32, t::BORDER));
         let head_r = Rect::from_min_max(curve_r.min, Pos2::new(grid.left(), curve_r.bottom()));
         let mut ch_ui = ui.new_child(egui::UiBuilder::new().max_rect(head_r.shrink(3.0)).layout(egui::Layout::top_down(egui::Align::LEFT)));
         ch_ui.spacing_mut().item_spacing.y = 2.0;
@@ -1358,7 +1358,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
                 view.curve_kind = ck;
             }
         }
-        painter.line_segment([Pos2::new(grid.left(), curve_r.top()), Pos2::new(grid.left(), curve_r.bottom())], Stroke::new(1.0, t::BORDER));
+        painter.line_segment([Pos2::new(grid.left(), curve_r.top()), Pos2::new(grid.left(), curve_r.bottom())], Stroke::new(1.0_f32, t::BORDER));
 
         let ca = Rect::from_min_max(Pos2::new(grid.left(), curve_r.top() + 2.0), curve_r.max);
         let cp = painter.with_clip_rect(ca);
@@ -1366,10 +1366,10 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
         for b in b0..=b1 {
             let x = x_of(b as f32);
             let bar = b.rem_euclid(4) == 0;
-            cp.line_segment([Pos2::new(x, ca.top()), Pos2::new(x, ca.bottom())], Stroke::new(1.0, if bar { t::GRID_BAR.gamma_multiply(0.5) } else { t::GRID_BEAT.gamma_multiply(0.3) }));
+            cp.line_segment([Pos2::new(x, ca.top()), Pos2::new(x, ca.bottom())], Stroke::new(1.0_f32, if bar { t::GRID_BAR.gamma_multiply(0.5) } else { t::GRID_BEAT.gamma_multiply(0.3) }));
         }
         let mid_cy = ca.center().y;
-        cp.line_segment([Pos2::new(ca.left(), mid_cy), Pos2::new(ca.right(), mid_cy)], Stroke::new(1.0, t::BORDER));
+        cp.line_segment([Pos2::new(ca.left(), mid_cy), Pos2::new(ca.right(), mid_cy)], Stroke::new(1.0_f32, t::BORDER));
 
         let ck = view.curve_kind;
         let (lo, hi) = ck.range();
@@ -1385,7 +1385,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
                     Pos2::new(x, y)
                 })
                 .collect();
-            cp.add(egui::Shape::line(screen_pts, Stroke::new(2.0, col)));
+            cp.add(egui::Shape::line(screen_pts, Stroke::new(2.0_f32, col)));
         } else {
             cp.text(ca.center(), Align2::CENTER_CENTER, t!("Drag here to draw the curve · Right-click to clear", "Arrastra aquí para dibujar la curva · Clic derecho para borrar"), FontId::proportional(11.0), t::TEXT_FAINT);
         }
@@ -1501,12 +1501,12 @@ fn zoom_controls(ui: &mut egui::Ui, view: &mut View, grid: Rect) {
     let bar = Rect::from_min_size(Pos2::new(grid.right() - total - 12.0, grid.bottom() - h - 20.0), Vec2::new(total, h + 8.0));
     let p = ui.painter().clone();
     p.rect_filled(bar, CornerRadius::same(10), t::PANEL.gamma_multiply(0.96));
-    p.rect_stroke(bar, CornerRadius::same(10), Stroke::new(1.0, t::BORDER), StrokeKind::Inside);
+    p.rect_stroke(bar, CornerRadius::same(10), Stroke::new(1.0_f32, t::BORDER), StrokeKind::Inside);
     let mut x = bar.left() + 4.0;
     for (k, (z, w, tip)) in items.into_iter().enumerate() {
         if k == 1 || k == 3 {
             // thin separator between groups
-            p.line_segment([Pos2::new(x + 1.0, bar.top() + 8.0), Pos2::new(x + 1.0, bar.bottom() - 8.0)], Stroke::new(1.0, t::BORDER));
+            p.line_segment([Pos2::new(x + 1.0, bar.top() + 8.0), Pos2::new(x + 1.0, bar.bottom() - 8.0)], Stroke::new(1.0_f32, t::BORDER));
             x += 4.5;
         }
         let r = Rect::from_min_size(Pos2::new(x, bar.top() + 4.0), Vec2::new(w, h));
@@ -1516,7 +1516,7 @@ fn zoom_controls(ui: &mut egui::Ui, view: &mut View, grid: Rect) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
         let col = if resp.hovered() { Color32::WHITE } else { t::TEXT };
-        let st = Stroke::new(1.5, col);
+        let st = Stroke::new(1.5_f32, col);
         let c = r.center();
         match z {
             Z::Fit => {
@@ -1532,7 +1532,7 @@ fn zoom_controls(ui: &mut egui::Ui, view: &mut View, grid: Rect) {
                 // axis (double arrow) on the left and +/- sign on the right
                 let a = Pos2::new(r.left() + 13.0, c.y);
                 let (u, v) = if matches!(z, Z::V(_)) { (Vec2::new(0.0, 6.5), Vec2::new(3.0, 0.0)) } else { (Vec2::new(6.5, 0.0), Vec2::new(0.0, 3.0)) };
-                let dim = Stroke::new(1.3, t::TEXT_DIM);
+                let dim = Stroke::new(1.3_f32, t::TEXT_DIM);
                 p.line_segment([a - u, a + u], dim);
                 for s in [1.0f32, -1.0] {
                     let tip = a + u * s;
