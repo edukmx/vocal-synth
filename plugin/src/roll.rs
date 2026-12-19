@@ -219,6 +219,8 @@ pub struct View {
     clip_drag: Option<(usize, usize, f32, f32)>,
     /// Right-click context menu for a piece: (lane, piece, click second).
     piece_menu: Option<(usize, usize, f64)>,
+    /// Piece edge being dragged: (lane, piece, left edge?, pointer second).
+    edge_drag: Option<(usize, usize, bool, f64)>,
     fitted_epoch: Option<u64>,
     waves: HashMap<usize, Vec<f32>>,
     /// Fit all notes on the next frame ("Fit all").
@@ -241,7 +243,7 @@ impl View {
 
     /// Whether a track's waveform block is currently being dragged.
     pub fn is_moving_clip(&self) -> bool {
-        self.clip_drag.is_some()
+        self.clip_drag.is_some() || self.edge_drag.is_some()
     }
 }
 
@@ -262,6 +264,7 @@ impl Default for View {
             drag: None,
             clip_drag: None,
             piece_menu: None,
+            edge_drag: None,
             fitted_epoch: None,
             waves: HashMap::new(),
             fit_all: false,
@@ -298,6 +301,8 @@ pub enum Event {
     CutAt(usize, f64),
     /// Join piece with the next one (lane, piece).
     JoinPiece(usize, usize),
+    /// Drag a piece's edge to a second: hides or shows its notes (lane, piece, left?, second).
+    PieceEdge(usize, usize, bool, f64),
     /// Delete an entire piece (lane, piece).
     DeletePiece(usize, usize),
 }
@@ -659,27 +664,57 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
         let dragging = view.clip_drag.filter(|d| d.0 == li);
         let off_s = dragging.map(|d| d.3 as f64 * spb).unwrap_or(0.0);
         let n_pieces = lane.pieces.len();
-        let mut blocks: Vec<(usize, Rect, f64, f64)> = Vec::new(); // (piece, rect, lo, hi) unshifted
+        let mut blocks: Vec<(usize, Rect, f64, f64)> = Vec::new(); // (piece, visible rect, lo, hi) unshifted
+        let mut trimmed: Vec<Rect> = Vec::new(); // whole range of pieces with hidden notes
+        let edging = view.edge_drag.filter(|e| e.0 == li);
         for (k, pc) in lane.pieces.iter().enumerate() {
             let (mut lo, mut hi) = (pc.lo, pc.hi);
+            let (mut vlo, mut vhi) = (pc.vlo, pc.vhi);
             if let Some(tr) = lane.track {
                 if k == 0 {
                     lo = lo.min(tr.start_s);
+                    if pc.vis.is_some_and(|v| v.0 == pc.first) {
+                        vlo = lo;
+                    }
                 }
                 if k + 1 == n_pieces {
                     hi = hi.max(tr.end_s());
+                    if pc.vis.is_some_and(|v| v.1 == pc.last) {
+                        vhi = hi;
+                    }
+                }
+            }
+            // while dragging an edge, the block follows the pointer
+            if let Some((_, _, left, t)) = edging.filter(|e| e.1 == k) {
+                if left {
+                    vlo = t.min(vhi - 0.05);
+                } else {
+                    vhi = t.max(vlo + 0.05);
                 }
             }
             let sh = if dragging.is_some_and(|d| d.1 == k) { off_s } else { 0.0 };
-            let cx0 = x_of(beat_of(lo + sh)).max(wave_area.left());
-            let cx1 = x_of(beat_of(hi + sh)).min(wave_area.right());
-            if cx1 > cx0 + 2.0 {
-                blocks.push((k, Rect::from_min_max(Pos2::new(cx0, wave_area.top() + 3.0), Pos2::new(cx1, wave_area.bottom() - 3.0)), lo, hi));
+            let rect_of = |a: f64, b: f64| {
+                let cx0 = x_of(beat_of(a + sh)).max(wave_area.left());
+                let cx1 = x_of(beat_of(b + sh)).min(wave_area.right());
+                (cx1 > cx0 + 2.0).then(|| Rect::from_min_max(Pos2::new(cx0, wave_area.top() + 3.0), Pos2::new(cx1, wave_area.bottom() - 3.0)))
+            };
+            if (vlo - lo).abs() > 1e-6 || (vhi - hi).abs() > 1e-6 {
+                if let Some(r) = rect_of(lo, hi) {
+                    trimmed.push(r);
+                }
+            }
+            if let Some(r) = rect_of(vlo, vhi) {
+                blocks.push((k, r, lo, hi));
             }
         }
         let clip_col = if lane.muted { t::TEXT_FAINT } else { col };
+        // hidden part of trimmed pieces: a faint dashed outline, so it is clear it can be extended
+        for r in &trimmed {
+            let pts = [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()];
+            wp.extend(egui::Shape::dashed_line(&pts, Stroke::new(1.0, clip_col.gamma_multiply(0.3)), 4.0, 4.0));
+        }
         for (k, r, _, _) in &blocks {
-            let moving = dragging.is_some_and(|d| d.1 == *k);
+            let moving = dragging.is_some_and(|d| d.1 == *k) || edging.is_some_and(|e| e.1 == *k);
             wp.rect_filled(*r, CornerRadius::same(5), clip_col.gamma_multiply(if moving { 0.24 } else { 0.11 }));
             wp.rect_stroke(
                 *r,
@@ -733,6 +768,20 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             None => {}
         }
         let block_at = |p: Pos2| blocks.iter().find(|b| b.1.contains(p)).map(|b| b.0);
+        // edge of a block under the pointer (6 px in from each side): (piece, left?)
+        let edge_at = |p: Pos2| {
+            blocks.iter().find_map(|(k, r, _, _)| {
+                if p.y < r.top() || p.y > r.bottom() || r.width() < 16.0 {
+                    None
+                } else if (p.x - r.left()).abs() <= 6.0 {
+                    Some((*k, true))
+                } else if (p.x - r.right()).abs() <= 6.0 {
+                    Some((*k, false))
+                } else {
+                    None
+                }
+            })
+        };
 
         // Dragging a block moves that piece (snapped to grid; Alt = free). Clicking or
         // dragging outside blocks moves the playhead. Right-click: split, join, delete.
@@ -740,7 +789,12 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
         let press = ui.input(|i| i.pointer.press_origin());
         if wave_resp.drag_started_by(egui::PointerButton::Primary) && !inp.locked {
             if let Some(p) = press.or(wave_resp.interact_pointer_pos()) {
-                if let Some(k) = block_at(p) {
+                if let Some((k, left)) = edge_at(p) {
+                    view.edge_drag = Some((li, k, left, beat_at(p.x) as f64 * spb));
+                    if !lane.active {
+                        events.push(Event::SelectTrack(li));
+                    }
+                } else if let Some(k) = block_at(p) {
                     view.clip_drag = Some((li, k, beat_at(p.x), 0.0));
                     if !lane.active {
                         events.push(Event::SelectTrack(li));
@@ -748,10 +802,21 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
                 }
             }
         }
-        if inp.locked && view.clip_drag.is_some() {
+        if inp.locked && (view.clip_drag.is_some() || view.edge_drag.is_some()) {
             view.clip_drag = None; // singing started: cancel drag
+            view.edge_drag = None;
         }
-        if let Some((dl, k, b0p, _)) = dragging {
+        if let Some((el, k, left, _)) = edging {
+            if let Some(p) = wave_resp.interact_pointer_pos().or(ui.input(|i| i.pointer.latest_pos())) {
+                view.edge_drag = Some((el, k, left, (beat_at(p.x).max(0.0) as f64 * spb).max(0.0)));
+            }
+            ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+            if !ui.input(|i| i.pointer.primary_down()) {
+                let t = view.edge_drag.map(|e| e.3).unwrap_or(0.0);
+                view.edge_drag = None;
+                events.push(Event::PieceEdge(li, k, left, t));
+            }
+        } else if let Some((dl, k, b0p, _)) = dragging {
             let pc = lane.pieces.get(k).copied();
             if let (Some(p), Some(pc)) = (wave_resp.interact_pointer_pos().or(ui.input(|i| i.pointer.latest_pos())), pc) {
                 let raw = beat_at(p.x) - b0p;
@@ -777,13 +842,16 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
                 }
             }
         } else {
-            if wave_resp.clicked() || (wave_resp.dragged() && view.clip_drag.is_none()) {
+            if wave_resp.clicked() || (wave_resp.dragged() && view.clip_drag.is_none() && view.edge_drag.is_none()) {
                 if let Some(p) = wave_resp.interact_pointer_pos() {
                     events.push(Event::Seek((beat_at(p.x).max(0.0) as f64 * spb).max(0.0)));
                 }
             }
             let hovered_block = wave_resp.hover_pos().and_then(block_at);
-            if !inp.locked && hovered_block.is_some() {
+            let hovered_edge = wave_resp.hover_pos().and_then(edge_at);
+            if !inp.locked && hovered_edge.is_some() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
+            } else if !inp.locked && hovered_block.is_some() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
             }
             if !inp.locked && wave_resp.secondary_clicked() {
@@ -818,7 +886,10 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
                     view.piece_menu = None;
                 }
             } else if hovered_block.is_some() && !inp.locked {
-                wave_resp.on_hover_text(t!("Drag to move · right-click: split, join, or delete", "Arrastra para mover · clic derecho: cortar, unir o borrar"));
+                wave_resp.on_hover_text(t!(
+                    "Drag to move · drag an edge to trim or extend · right-click: split, join, or delete",
+                    "Arrastra para mover · arrastra un borde para recortar o alargar · clic derecho: cortar, unir o borrar"
+                ));
             }
         }
         if li + 1 < n_lanes {
@@ -1119,6 +1190,8 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             let selected = view.selected == Some(i);
             let is_hovered = hovered_note.is_some_and(|(hi, _)| hi == i);
             let fill = if selected { t::NOTE_SEL } else if pi % 2 == 0 { t::NOTE } else { t::NOTE_ALT };
+            // hidden by trimming its piece's edge: kept, but not sung
+            let fill = if expr.hidden { fill.gamma_multiply(0.28) } else { fill };
             gp.rect_filled(nr, CornerRadius::same(4), fill);
             gp.line_segment(
                 [Pos2::new(nr.left() + 3.0, nr.top() + 0.5), Pos2::new(nr.right() - 3.0, nr.top() + 0.5)],
@@ -1142,7 +1215,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             }
 
             // Indicator dot when the note has custom expression
-            if !expr.is_default() {
+            if !(NoteExpr { hidden: false, ..expr }).is_default() {
                 gp.circle_filled(Pos2::new(nr.right() - 4.5, nr.top() + 4.5), 2.5, t::TEAL);
             }
 
@@ -1165,6 +1238,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
                 label.push_str(&format!(" {:+.0}c", expr.pitch_cents));
             }
             let color = match tok {
+                _ if expr.hidden => Color32::from_white_alpha(90),
                 "+" => Color32::from_white_alpha(150),
                 _ if inp.placeholder => Color32::from_white_alpha(130),
                 _ => Color32::WHITE,

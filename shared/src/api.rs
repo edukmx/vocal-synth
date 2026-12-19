@@ -103,11 +103,16 @@ pub struct NoteExpr {
     pub pitch_cents: f32,
     /// Per-note vocal tension (-10..=10).
     pub tension: f32,
+    /// Hidden by trimming its piece's edge: kept (with its syllable and expression) so the
+    /// edge can be dragged back out, but not sung or exported. Never sent to the engine.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
 }
 
 impl NoteExpr {
     pub fn is_default(&self) -> bool {
-        self.breathiness.abs() < 1e-4
+        !self.hidden
+            && self.breathiness.abs() < 1e-4
             && self.vibrato.abs() < 1e-4
             && self.energy.abs() < 1e-4
             && self.attenuation.abs() < 1e-4

@@ -433,6 +433,22 @@ pub fn create(params: Arc<VsParams>, shared: Arc<Shared>, bridge: Arc<Bridge>) -
                             st.dirty = true;
                         }
                     }
+                    roll::Event::PieceEdge(li, k, left, t_s) => {
+                        match song.set_piece_edge(li, k, left, t_s) {
+                            // trimmed: silence the now-hidden notes at once, then re-render
+                            Some(Some((lo, hi))) => piece_audio_edit(st, &song, li, lo, hi, None),
+                            // extended: the shown notes have no audio yet
+                            Some(None) => {
+                                if let Some(tr) = song.tracks.get(li) {
+                                    if !st.pending_render.contains(&tr.id) {
+                                        st.pending_render.push(tr.id);
+                                    }
+                                }
+                                st.dirty = true;
+                            }
+                            None => {}
+                        }
+                    }
                     roll::Event::DeletePiece(li, k) => {
                         if let Some((lo, hi)) = song.delete_piece(li, k) {
                             piece_audio_edit(st, &song, li, lo, hi, None);
@@ -984,8 +1000,12 @@ fn export_midi_to_path(st: &mut Ui, song: &SongState, path: &Path) {
             continue;
         }
         let lyr = lyrics_of_text(&tr.lyrics, &mel);
-        let tokens = if lyr.placeholder { Vec::new() } else { lyr.tokens };
-        owned.push((tr.name.clone(), mel, tokens));
+        let placeholder = lyr.placeholder;
+        let (mel, _, tokens) = crate::state::visible_only(&mel, &song.track_exprs(i), &lyr.tokens);
+        if mel.is_empty() {
+            continue;
+        }
+        owned.push((tr.name.clone(), mel, if placeholder { Vec::new() } else { tokens }));
     }
     if owned.is_empty() {
         st.fail(t!("No MIDI notes to export", "No hay notas MIDI para exportar"));
@@ -1268,17 +1288,21 @@ fn render_tracks(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &SongS
         if !lyr.problems.is_empty() {
             continue;
         }
-        let exprs = song.track_exprs(idx);
+        // notes hidden by trimming a piece's edge are not sung
+        let (mel, exprs, tokens) = crate::state::visible_only(&mel, &song.track_exprs(idx), &lyr.tokens);
+        if mel.is_empty() {
+            continue;
+        }
         let notes: Vec<Note> = mel
             .iter()
-            .enumerate()
-            .zip(&lyr.tokens)
-            .map(|((i, n), lyric)| Note {
+            .zip(&exprs)
+            .zip(&tokens)
+            .map(|((n, e), lyric)| Note {
                 start: n.start as f32,
                 duration: n.duration as f32,
                 midi: n.midi,
                 lyric: lyric.clone(),
-                expr: exprs.get(i).copied().unwrap_or_default(),
+                expr: *e,
             })
             .collect();
         let mut expression = tr.expression.clone();

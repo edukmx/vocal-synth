@@ -719,10 +719,12 @@ fn dispatch(method: &str, path: &str, body: &[u8], bridge: &Bridge) -> (u16, Val
             let mut owned: Vec<(String, Vec<MidiNote>, Vec<String>)> = Vec::new();
             for (i, tr) in s.tracks.iter().enumerate() {
                 let mel = s.track_melody(i);
+                let mut toks: Vec<String> = tr.lyrics.split_whitespace().map(str::to_string).collect();
+                toks.resize(mel.len(), "la".into());
+                let (mel, _, toks) = crate::state::visible_only(&mel, &s.track_exprs(i), &toks);
                 if mel.is_empty() {
                     continue;
                 }
-                let toks: Vec<String> = tr.lyrics.split_whitespace().map(str::to_string).collect();
                 owned.push((tr.name.clone(), mel, toks));
             }
             let refs: Vec<(&str, &[MidiNote], &[String])> =

@@ -101,6 +101,36 @@ pub struct Piece {
     /// How far it can be shifted (seconds) without overlapping neighbors or going before 0.
     pub min_d: f64,
     pub max_d: f64,
+    /// First and last visible note (not hidden by trimming an edge); `None` if all are hidden.
+    pub vis: Option<(usize, usize)>,
+    /// Range drawn as the block: its visible notes with margins (all notes if none visible).
+    pub vlo: f64,
+    pub vhi: f64,
+}
+
+/// Only the notes that are sung (not hidden by a trimmed edge), with their expressions and
+/// syllables. A first visible note that continued a hidden word ("+") gets that word.
+pub fn visible_only(mel: &[MidiNote], exprs: &[NoteExpr], tokens: &[String]) -> (Vec<MidiNote>, Vec<NoteExpr>, Vec<String>) {
+    let mut out = (Vec::new(), Vec::new(), Vec::new());
+    let mut prev_hidden = false;
+    let mut word: Option<&str> = None; // last word that started on a note
+    for (i, n) in mel.iter().enumerate() {
+        let e = exprs.get(i).copied().unwrap_or_default();
+        let tok = tokens.get(i).map(String::as_str).unwrap_or("la");
+        if !tok.starts_with('+') {
+            word = Some(tok);
+        }
+        if e.hidden {
+            prev_hidden = true;
+            continue;
+        }
+        let tok = if prev_hidden && tok.starts_with('+') { word.unwrap_or("la") } else { tok };
+        out.0.push(*n);
+        out.1.push(e);
+        out.2.push(tok.to_string());
+        prev_hidden = false;
+    }
+    out
 }
 
 /// Audio margin before the first note (consonants) and after the last (tails).
@@ -368,6 +398,8 @@ impl SongState {
             }
         }
         let end = |i: usize| mel[i].start + mel[i].duration;
+        let exprs = self.track_exprs(idx);
+        let hidden = |i: usize| exprs.get(i).is_some_and(|e| e.hidden);
         (0..groups.len())
             .map(|k| {
                 let (a, b) = groups[k];
@@ -381,6 +413,14 @@ impl SongState {
                     Some(ns) => (end(b) + PIECE_POST).min((end(b) + ns) / 2.0),
                     None => end(b) + PIECE_POST,
                 };
+                let vis = (a..=b).find(|&i| !hidden(i)).zip((a..=b).rev().find(|&i| !hidden(i)));
+                let (vlo, vhi) = match vis {
+                    Some((va, vb)) => (
+                        if va == a { lo } else { (mel[va].start - PIECE_PRE).max((end(va - 1) + mel[va].start) / 2.0) },
+                        if vb == b { hi } else { (end(vb) + PIECE_POST).min((end(vb) + mel[vb + 1].start) / 2.0) },
+                    ),
+                    None => (lo, hi),
+                };
                 Piece {
                     first: a,
                     last: b,
@@ -388,6 +428,9 @@ impl SongState {
                     hi,
                     min_d: prev_end.map(|pe| pe - mel[a].start).unwrap_or(-mel[a].start).min(0.0),
                     max_d: next_start.map(|ns| ns - end(b)).unwrap_or(f64::INFINITY).max(0.0),
+                    vis,
+                    vlo,
+                    vhi,
                 }
             })
             .collect()
@@ -445,6 +488,83 @@ impl SongState {
         bounds.sort_by(f64::total_cmp);
         self.set_cuts_from(idx, &bounds);
         true
+    }
+
+    /// Drags the left (`left`) or right edge of piece `k` of track `idx` to second `t` of the
+    /// song. Inside the piece it hides the notes left outside (snapping to the nearest note
+    /// boundary, always leaving one visible); outward it shows them again and, past the
+    /// piece's own notes, takes notes from the neighbouring piece (leaving it at least one).
+    /// Returns the range (song seconds) of the notes that were hidden now, if any, to silence
+    /// their audio; `None` if nothing changed.
+    pub fn set_piece_edge(&mut self, idx: usize, k: usize, left: bool, t: f64) -> Option<Option<(f64, f64)>> {
+        self.ensure_tracks();
+        self.bake_melody();
+        let pieces = self.pieces(idx);
+        let p = *pieces.get(k)?;
+        let mel = self.track_melody(idx);
+        let mut exprs = self.track_exprs(idx);
+        let before = exprs.clone();
+        let mut groups: Vec<(usize, usize)> = pieces.iter().map(|q| (q.first, q.last)).collect();
+        let (vf, vl) = p.vis.unwrap_or((p.first, p.last));
+        let nearest = |cands: &mut dyn Iterator<Item = (usize, f64)>| {
+            cands.min_by(|a, b| (a.1 - t).abs().total_cmp(&(b.1 - t).abs())).map(|c| c.0)
+        };
+        if left {
+            if t < mel[p.first].start && k > 0 {
+                // take notes from the previous piece (it keeps at least one)
+                let prev = groups[k - 1];
+                let take = nearest(&mut ((prev.0 + 1)..=prev.1).map(|j| (j, mel[j].start)).chain(std::iter::once((p.first, mel[p.first].start))))?;
+                groups[k - 1].1 = take - 1;
+                groups[k].0 = take;
+                for e in &mut exprs[take..=vl] {
+                    e.hidden = false;
+                }
+            } else {
+                // first visible note: the piece note whose start is nearest, up to the last visible
+                let s = nearest(&mut (p.first..=vl).map(|j| (j, mel[j].start)))?;
+                for (j, e) in exprs.iter_mut().enumerate().take(vl + 1).skip(p.first) {
+                    e.hidden = j < s;
+                }
+            }
+        } else if t > mel[p.last].start + mel[p.last].duration && k + 1 < groups.len() {
+            let next = groups[k + 1];
+            let end = |j: usize| mel[j].start + mel[j].duration;
+            let take = nearest(&mut (next.0..next.1).map(|j| (j, end(j))).chain(std::iter::once((p.last, end(p.last)))))?;
+            groups[k].1 = take;
+            groups[k + 1].0 = take + 1;
+            for e in &mut exprs[vf..=take] {
+                e.hidden = false;
+            }
+        } else {
+            let end = |j: usize| mel[j].start + mel[j].duration;
+            let s = nearest(&mut (vf..=p.last).map(|j| (j, end(j))))?;
+            for (j, e) in exprs.iter_mut().enumerate().take(p.last + 1).skip(vf) {
+                e.hidden = j > s;
+            }
+        }
+        let changed_groups = groups != pieces.iter().map(|q| (q.first, q.last)).collect::<Vec<_>>();
+        if exprs == before && !changed_groups {
+            return None;
+        }
+        let newly_hidden = (0..mel.len()).any(|j| exprs[j].hidden && !before[j].hidden);
+        let scale = self.scale().max(1e-6);
+        self.tracks[idx].notes = mel
+            .iter()
+            .zip(&exprs)
+            .map(|(n, e)| NoteS { start: n.start / scale, duration: n.duration / scale, midi: n.midi, expr: *e })
+            .collect();
+        if changed_groups {
+            let regrouped: Vec<Piece> = groups.iter().map(|&(a, b)| Piece { first: a, last: b, ..p }).collect();
+            let bounds = self.piece_bounds(idx, &regrouped);
+            self.set_cuts_from(idx, &bounds);
+        }
+        // audio to silence: from the old edge of the block to the new one (consonants and tails included)
+        let silence = if newly_hidden {
+            self.pieces(idx).get(k).map(|n| if left { (p.vlo, n.vlo) } else { (n.vhi, p.vhi) }).filter(|r| r.1 > r.0)
+        } else {
+            None
+        };
+        Some(silence)
     }
 
     /// Joins piece `k` of track `idx` with the next one.
@@ -907,7 +1027,8 @@ impl SongState {
             return;
         }
         let mut exprs = self.track_exprs(tidx);
-        exprs[note_idx] = expr;
+        // the toolbar and "Reset note" do not decide whether a trimmed note is hidden
+        exprs[note_idx] = NoteExpr { hidden: exprs[note_idx].hidden, ..expr };
         let scale = self.scale().max(1e-6);
         self.tracks[tidx].notes = mel
             .iter()
@@ -1074,6 +1195,82 @@ mod tests {
         assert_eq!(tr.lyrics.split_whitespace().collect::<Vec<_>>(), ["mi", "fa"]);
         assert_eq!(tr.curves.energy.len(), 1);
         assert_eq!(s.pieces(0).len(), 1);
+    }
+
+    #[test]
+    fn trimming_an_edge_hides_notes_and_extending_brings_them_back() {
+        let mut s = four_notes();
+        let vib = NoteExpr { vibrato: 0.6, ..Default::default() };
+        s.set_note_expr(0, vib);
+        // left edge to 1.4 s: the nearest note start is 1.5, so the first note is hidden
+        let Some(Some((lo, hi))) = s.set_piece_edge(0, 0, true, 1.4) else { panic!("left trim") };
+        assert!(lo <= 1.0 - 0.3 && hi > 1.0 && hi <= 1.5 + 1e-9, "silences the hidden note and its consonant: {lo}..{hi}");
+        assert_eq!(s.pieces(0)[0].vis, Some((1, 3)));
+        assert!(s.pieces(0)[0].vlo > 1.0, "block starts at the first visible note");
+        // other edits rebuild the notes: the hidden note stays hidden, with its expression
+        s.set_note_expr(3, NoteExpr { energy: 3.0, ..Default::default() });
+        s.set_note_expr(0, NoteExpr::default()); // "reset note" does not unhide it
+        assert!(s.track_exprs(0)[0].hidden);
+        s.set_note_expr(0, vib);
+        // right edge to 4.6 s: the nearest note end is 4.5, so the last note is hidden too
+        let Some(Some((lo, hi))) = s.set_piece_edge(0, 0, false, 4.6) else { panic!("right trim") };
+        assert!(lo >= 4.5 - 1e-9 && lo < 5.0 && hi >= 5.4, "silences the hidden note and its tail: {lo}..{hi}");
+        assert_eq!(s.pieces(0)[0].vis, Some((1, 2)));
+        // you cannot trim away every note: one always stays
+        s.set_piece_edge(0, 0, true, 9.0);
+        assert_eq!(s.pieces(0)[0].vis, Some((2, 2)));
+        // dragging both edges back out shows them all again, with syllables and expression
+        assert_eq!(s.set_piece_edge(0, 0, true, 0.2), Some(None));
+        assert_eq!(s.set_piece_edge(0, 0, false, 9.0), Some(None));
+        assert_eq!(s.pieces(0)[0].vis, Some((0, 3)));
+        let ex = s.track_exprs(0);
+        assert!(ex.iter().all(|e| !e.hidden));
+        assert!((ex[0].vibrato - 0.6).abs() < 1e-6 && (ex[3].energy - 3.0).abs() < 1e-6);
+        assert_eq!(s.active().lyrics.split_whitespace().collect::<Vec<_>>(), ["do", "re", "mi", "fa"]);
+        assert_eq!(s.set_piece_edge(0, 0, false, 9.0), None, "nothing changed");
+    }
+
+    #[test]
+    fn extending_past_a_piece_takes_notes_from_its_neighbour() {
+        let mut s = four_notes();
+        assert!(s.cut_track_at(0, 1.9));
+        // left edge of the 2nd piece to 1.4 s: it takes "re" from the 1st, which keeps "do"
+        assert_eq!(s.set_piece_edge(0, 1, true, 1.4), Some(None));
+        let p = s.pieces(0);
+        assert_eq!(p.iter().map(|p| (p.first, p.last)).collect::<Vec<_>>(), [(0, 0), (1, 3)]);
+        // and the 1st piece can take it back from its right edge, never the last note
+        s.set_piece_edge(0, 0, false, 9.0);
+        let p = s.pieces(0);
+        assert_eq!(p.iter().map(|p| (p.first, p.last)).collect::<Vec<_>>(), [(0, 2), (3, 3)]);
+    }
+
+    #[test]
+    fn a_trimmed_piece_still_cannot_overlap_its_neighbour() {
+        let mut s = four_notes();
+        assert!(s.cut_track_at(0, 1.9));
+        assert!(matches!(s.set_piece_edge(0, 1, true, 4.4), Some(Some(_))));
+        // the hidden note counts: the piece stops where it would touch the 1st piece
+        let (d, _, _) = s.move_piece(0, 1, -5.0).unwrap();
+        assert!((d + 2.0).abs() < 1e-9, "{d}");
+        let tr = s.active();
+        assert!(tr.notes[2].start >= tr.notes[1].start + tr.notes[1].duration - 1e-9);
+        assert!(s.track_exprs(0)[2].hidden, "moving keeps it hidden");
+    }
+
+    #[test]
+    fn hidden_notes_are_not_sung_and_a_cut_word_keeps_its_text() {
+        let n = |start, midi| MidiNote { start, duration: 0.5, midi };
+        let mel = [n(0.0, 60), n(0.5, 62), n(1.0, 64)];
+        let hidden = NoteExpr { hidden: true, ..Default::default() };
+        let toks: Vec<String> = ["hel", "+", "lo"].map(String::from).to_vec();
+        let (m, e, t) = visible_only(&mel, &[hidden, NoteExpr::default(), NoteExpr::default()], &toks);
+        assert_eq!(m.len(), 2);
+        assert!(e.iter().all(|e| !e.hidden));
+        assert_eq!(t, ["hel", "lo"], "the first sung note does not start with a bare continuation");
+        // the flag is never sent to the engine
+        assert!(!serde_json::to_string(&e[0]).unwrap().contains("hidden"));
+        let back: NoteExpr = serde_json::from_str(&serde_json::to_string(&hidden).unwrap()).unwrap();
+        assert!(back.hidden, "but it is saved with the project");
     }
 
     #[test]
