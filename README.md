@@ -11,6 +11,16 @@ Hear a 1:11 example synthesized locally with VocalSynth (English vocals):
 - **[Play Demo Video (MP4 · 1.6 MB)](docs/assets/vocalsynth-demo.mp4)** — opens the playable preview on GitHub.
 - **[Download Audio (MP3 · 1.4 MB)](docs/assets/vocalsynth-demo.mp3)** — 160 kbps stereo.
 
+---
+
+## Quickstart with an AI Agent (Recommended)
+
+Using **Codex**, **Claude Code**, **Antigravity**, or **Cursor**? Skip manual setup:
+
+1. Clone this repository and open it in your AI agent.
+2. Copy the prompt from [`prompts/01-install-and-run.md`](prompts/01-install-and-run.md) and paste it into your agent — it will check prerequisites, download an open-source voicebank, compile the engine + standalone app + VST3/CLAP + `vocalsynth-mcp`, install everything, and launch VocalSynth.
+3. Connect your agent using [`prompts/02-connect-mcp.md`](prompts/02-connect-mcp.md) (or click **MCP Agents** inside the app) and start creating with [`prompts/03-compose-vocals.md`](prompts/03-compose-vocals.md).
+
 > **Noncommercial License:** VocalSynth is source-available for personal, educational, research, and noncommercial use under the **[PolyForm Noncommercial License 1.0.0](LICENSE)**. Copyright © 2026 **Eduard Camacho (`edukmx`)**. Commercial use, resale, or paid redistribution is prohibited without explicit written permission from the owner.
 
 ---
@@ -86,16 +96,6 @@ Repository layout (4 independent Rust crates):
 | `dicts/` | Bundled CMUdict English phonetic dictionary (`cmudict.dict`). |
 | `docs/` | Detailed [Usage Guide](docs/USAGE.md) and [MCP Reference](docs/MCP.md). |
 | `prompts/` | Copy-paste prompts to let an AI agent install, build, connect MCP, and compose vocals. |
-
----
-
-## Quickstart with an AI Agent (Recommended)
-
-Using **Codex**, **Claude Code**, **Antigravity**, or **Cursor**? Skip manual setup:
-
-1. Clone this repository and open it in your AI agent.
-2. Copy the prompt from [`prompts/01-install-and-run.md`](prompts/01-install-and-run.md) and paste it into your agent — it will check prerequisites, download an open-source voicebank, compile the engine + standalone app + VST3/CLAP + `vocalsynth-mcp`, install everything, and launch VocalSynth.
-3. Connect your agent using [`prompts/02-connect-mcp.md`](prompts/02-connect-mcp.md) (or click **MCP Agents** inside the app) and start creating with [`prompts/03-compose-vocals.md`](prompts/03-compose-vocals.md).
 
 ---
 
