@@ -493,7 +493,8 @@ impl SongState {
     /// Drags the left (`left`) or right edge of piece `k` of track `idx` to second `t` of the
     /// song. Inside the piece it hides the notes left outside (snapping to the nearest note
     /// boundary, always leaving one visible); outward it shows them again and, past the
-    /// piece's own notes, takes notes from the neighbouring piece (leaving it at least one).
+    /// piece's own notes, takes notes from the neighbouring piece (leaving it at least one
+    /// visible note).
     /// Returns the range (song seconds) of the notes that were hidden now, if any, to silence
     /// their audio; `None` if nothing changed.
     pub fn set_piece_edge(&mut self, idx: usize, k: usize, left: bool, t: f64) -> Option<Option<(f64, f64)>> {
@@ -511,9 +512,10 @@ impl SongState {
         };
         if left {
             if t < mel[p.first].start && k > 0 {
-                // take notes from the previous piece (it keeps at least one)
+                // take notes from the previous piece (it keeps at least one visible note)
                 let prev = groups[k - 1];
-                let take = nearest(&mut ((prev.0 + 1)..=prev.1).map(|j| (j, mel[j].start)).chain(std::iter::once((p.first, mel[p.first].start))))?;
+                let keep = pieces[k - 1].vis.map(|v| v.0).unwrap_or(prev.0);
+                let take = nearest(&mut ((keep + 1)..=prev.1).map(|j| (j, mel[j].start)).chain(std::iter::once((p.first, mel[p.first].start))))?;
                 groups[k - 1].1 = take - 1;
                 groups[k].0 = take;
                 for e in &mut exprs[take..=vl] {
@@ -528,8 +530,9 @@ impl SongState {
             }
         } else if t > mel[p.last].start + mel[p.last].duration && k + 1 < groups.len() {
             let next = groups[k + 1];
+            let keep = pieces[k + 1].vis.map(|v| v.1).unwrap_or(next.1);
             let end = |j: usize| mel[j].start + mel[j].duration;
-            let take = nearest(&mut (next.0..next.1).map(|j| (j, end(j))).chain(std::iter::once((p.last, end(p.last)))))?;
+            let take = nearest(&mut (next.0..keep).map(|j| (j, end(j))).chain(std::iter::once((p.last, end(p.last)))))?;
             groups[k].1 = take;
             groups[k + 1].0 = take + 1;
             for e in &mut exprs[vf..=take] {
@@ -565,6 +568,25 @@ impl SongState {
             None
         };
         Some(silence)
+    }
+
+    /// Shows hidden note `i` of the active track again. Returns whether it was hidden.
+    pub fn show_note(&mut self, i: usize) -> bool {
+        self.ensure_tracks();
+        let tidx = self.active_track;
+        let mut exprs = self.track_exprs(tidx);
+        if !exprs.get(i).is_some_and(|e| e.hidden) {
+            return false;
+        }
+        exprs[i].hidden = false;
+        let mel = self.track_melody(tidx);
+        let scale = self.scale().max(1e-6);
+        self.tracks[tidx].notes = mel
+            .iter()
+            .zip(exprs)
+            .map(|(n, e)| NoteS { start: n.start / scale, duration: n.duration / scale, midi: n.midi, expr: e })
+            .collect();
+        true
     }
 
     /// Joins piece `k` of track `idx` with the next one.
@@ -1242,6 +1264,40 @@ mod tests {
         s.set_piece_edge(0, 0, false, 9.0);
         let p = s.pieces(0);
         assert_eq!(p.iter().map(|p| (p.first, p.last)).collect::<Vec<_>>(), [(0, 2), (3, 3)]);
+    }
+
+    #[test]
+    fn a_neighbour_always_keeps_a_visible_note() {
+        let mut s = four_notes();
+        assert!(s.cut_track_at(0, 1.9));
+        // 1st piece shows only "re"; the 2nd cannot take it
+        s.set_piece_edge(0, 0, true, 1.4);
+        assert_eq!(s.pieces(0)[0].vis, Some((1, 1)));
+        assert_eq!(s.set_piece_edge(0, 1, true, 1.5), None, "nothing to take or show");
+        let p = s.pieces(0);
+        assert_eq!(p.iter().map(|p| (p.first, p.last)).collect::<Vec<_>>(), [(0, 1), (2, 3)]);
+        assert_eq!(p[0].vis, Some((1, 1)));
+        // same from the right: the 2nd piece shows only "mi"
+        s.set_piece_edge(0, 1, false, 4.6);
+        s.set_piece_edge(0, 0, false, 9.0);
+        let p = s.pieces(0);
+        assert_eq!(p.iter().map(|p| (p.first, p.last)).collect::<Vec<_>>(), [(0, 1), (2, 3)]);
+        assert_eq!(p[1].vis, Some((2, 2)));
+    }
+
+    #[test]
+    fn joining_trimmed_pieces_keeps_hidden_notes_until_shown() {
+        let mut s = four_notes();
+        assert!(s.cut_track_at(0, 1.9));
+        s.set_piece_edge(0, 0, false, 1.6); // hides "re"
+        assert!(s.join_piece_with_next(0, 0));
+        let p = s.pieces(0);
+        assert_eq!(p.len(), 1);
+        assert_eq!(p[0].vis, Some((0, 3)), "the hidden note is now inside the piece");
+        assert!(s.track_exprs(0)[1].hidden, "joining does not make it sing");
+        assert!(s.show_note(1));
+        assert!(!s.track_exprs(0)[1].hidden);
+        assert!(!s.show_note(1), "already shown");
     }
 
     #[test]

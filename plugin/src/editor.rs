@@ -449,6 +449,15 @@ pub fn create(params: Arc<VsParams>, shared: Arc<Shared>, bridge: Arc<Bridge>) -
                             None => {}
                         }
                     }
+                    roll::Event::ShowNote(i) => {
+                        if song.show_note(i) {
+                            let id = song.active().id;
+                            if !st.pending_render.contains(&id) {
+                                st.pending_render.push(id);
+                            }
+                            st.dirty = true;
+                        }
+                    }
                     roll::Event::DeletePiece(li, k) => {
                         if let Some((lo, hi)) = song.delete_piece(li, k) {
                             piece_audio_edit(st, &song, li, lo, hi, None);

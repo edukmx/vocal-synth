@@ -303,6 +303,8 @@ pub enum Event {
     JoinPiece(usize, usize),
     /// Drag a piece's edge to a second: hides or shows its notes (lane, piece, left?, second).
     PieceEdge(usize, usize, bool, f64),
+    /// Show a hidden note of the active track again.
+    ShowNote(usize),
     /// Delete an entire piece (lane, piece).
     DeletePiece(usize, usize),
 }
@@ -953,6 +955,17 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
         .corner_radius(CornerRadius::same(6));
         if tb_ui.add_enabled(!inp.locked, lyric_btn).on_hover_text(t!("Change this note's lyric (double-click the note or press Enter). Tab moves to the next note; '+' extends the previous syllable", "Cambiar la letra de esta nota (doble clic en la nota o Enter). Tab pasa a la siguiente; «+» alarga la sílaba anterior")).clicked() {
             view.editing = Some((sel_idx, tok, true));
+        }
+        // a hidden note (trimmed edge) can always be brought back, even after joining pieces
+        if expr.hidden {
+            tb_ui.add_space(6.0);
+            if tb_ui
+                .add_enabled(!inp.locked, egui::Button::new(egui::RichText::new(t!("Show note", "Mostrar nota")).size(12.0)))
+                .on_hover_text(t!("This note is hidden by a trimmed piece edge and is not sung", "Esta nota está oculta por un borde recortado y no se canta"))
+                .clicked()
+            {
+                events.push(Event::ShowNote(sel_idx));
+            }
         }
         tb_ui.add_space(6.0);
         tb_ui.label(egui::RichText::new(tool.label()).size(12.0).strong().color(color));
