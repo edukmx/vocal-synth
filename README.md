@@ -39,6 +39,24 @@ Hear a 1:11 example synthesized locally with VocalSynth (English vocals):
 
 > **\* Standalone note for Windows & Linux:** External MIDI keyboard capture in standalone mode currently uses CoreMIDI (macOS). Inside any DAW (**VST3 / CLAP**), MIDI comes directly from the host on **macOS, Windows, and Linux**.
 
+### Hardware Requirements
+
+| Tier | CPU | RAM | GPU / VRAM | Disk (SSD) | Best For |
+|---|---|---|---|---|---|
+| **Minimum** | 4-core x64 (AVX2) or Intel Mac | **8 GB** | None required (CPU-only `onnx`; any GPU with OpenGL 3.2+ for the UI) | **3 GB** (build + 1 voicebank) | Single/light multi-track DiffSinger synthesis |
+| **Recommended** | Apple Silicon (M1+) or 8-core x64 (Ryzen 5/7, Core i5/i7 12th+) | **16 GB+** | **Apple Silicon** (`coreml`, unified memory) or **NVIDIA GPU, 6–8 GB VRAM** (`cuda`) | **10 GB+** | Fast rendering, multi-track choirs, RVC & Whisper import |
+
+**Per-model / feature footprint:**
+
+| Component | Disk Size | RAM / VRAM (typical) | Acceleration Notes |
+|---|---|---|---|
+| **DiffSinger + Vocoder** (`onnx`) | ~500–700 MB / voicebank | ~1–2 GB RAM (or ~2–4 GB VRAM) | Works well on CPU; `coreml` (macOS) and `cuda` (NVIDIA) speed up inference. Unsupported CoreML ops fall back to CPU automatically. |
+| **RVC Timbre Stage** (`_rvc/`) | ~420 MB (ContentVec + model) | +1–2 GB RAM/VRAM (~4 GB VRAM comfortable) | Optional post-processing stage via ONNX Runtime. |
+| **Vocal-to-MIDI + Lyrics** (`--features transcribe`) | ~950 MB (RMVPE + Whisper `large-v3-turbo-q5_0`) | +2–3 GB RAM (16 GB total recommended; ~4–6 GB VRAM) | Uses **Metal** on macOS (`whisper-rs/metal`). On CPU it works but is noticeably slower. |
+| **Studio UI / Plugin** (`egui`) | Minimal | <300 MB RAM | Lightweight hardware-accelerated UI; note that running inside a DAW adds the host's own RAM/CPU usage. |
+
+> **GPU compatibility:** NVIDIA GPUs use the `cuda` feature; Apple Silicon uses `coreml` (unified memory, no separate VRAM limit). **AMD and Intel GPUs** are not directly accelerated by CUDA/CoreML right now and run on CPU via the default `onnx` build.
+
 ---
 
 ## Architecture
@@ -87,7 +105,7 @@ Using **Codex**, **Claude Code**, **Antigravity**, or **Cursor**? Skip manual se
 - **macOS (Apple Silicon or Intel):** Xcode Command Line Tools (`xcode-select --install`).
 - **Windows:** Visual Studio Build Tools (C++ workload); `cmake` only if building `--features transcribe`.
 - **Linux:** `build-essential`, `pkg-config`, `libasound2-dev`, `libx11-dev`, `libxcb1-dev`, `libgl1-mesa-dev`.
-- **Disk space:** ~1.5 GB for compilation + ~200–600 MB per DiffSinger voicebank.
+- **Disk space:** ~1.5–2 GB for compilation, ~500–700 MB per DiffSinger voicebank, +~420 MB for RVC, +~950 MB for RMVPE + Whisper (`transcribe`).
 
 ---
 
