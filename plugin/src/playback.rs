@@ -115,7 +115,7 @@ pub fn encode_mono_wav(samples: &[f32], sample_rate: u32) -> anyhow::Result<Vec<
 
 /// Mixes a list of tracks into a 16-bit PCM stereo WAV (for exporting duets, chords, and choirs).
 pub fn mix_to_stereo_wav(stems: &[MixStem], sample_rate: u32) -> anyhow::Result<(Vec<u8>, f64)> {
-    anyhow::ensure!(!stems.is_empty(), "no audible tracks to export");
+    anyhow::ensure!(!stems.is_empty(), t!("no audible tracks to export", "no hay pistas audibles para exportar"));
     let start_s = stems.iter().map(|s| s.track.start_s).fold(f64::INFINITY, f64::min);
     let end_s = stems.iter().map(|s| s.track.end_s()).fold(f64::NEG_INFINITY, f64::max);
     let total = (((end_s - start_s).max(0.0) * sample_rate as f64).ceil() as usize).max(1);

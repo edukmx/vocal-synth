@@ -157,7 +157,7 @@ pub fn start() {
                         };
                         let port_name = name.clone();
                         let cb = move |_stamp: u64, msg: &[u8], _: &mut ()| on_message(&port_name, msg);
-                        if let Ok(conn) = input.connect(&port, "VocalSynth input", cb, ()) {
+                        if let Ok(conn) = input.connect(&port, t!("VocalSynth input", "VocalSynth entrada"), cb, ()) {
                             connected.push((name.clone(), conn));
                         }
                     }

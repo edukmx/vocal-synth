@@ -155,7 +155,7 @@ impl Ui {
 impl Ui {
     /// Currently singing (render in progress): notes and lyrics are read-only.
     fn is_singing(&self) -> bool {
-        self.busy.is_some_and(|b| b.starts_with("Singing"))
+        self.busy.is_some_and(|b| b.starts_with(t!("Singing", "Cantando")))
     }
 }
 
@@ -425,7 +425,7 @@ pub fn create(params: Arc<VsParams>, shared: Arc<Shared>, bridge: Arc<Bridge>) -
                         if song.cut_track_at(li, t_s) {
                             st.dirty = true;
                         } else {
-                            st.status = "No notes on both sides to split there".into();
+                            st.status = t!("No notes on both sides to split there", "No hay notas a los dos lados para cortar ahí").into();
                         }
                     }
                     roll::Event::JoinPiece(li, k) => {
@@ -507,7 +507,7 @@ pub fn create(params: Arc<VsParams>, shared: Arc<Shared>, bridge: Arc<Bridge>) -
         if st.busy.is_none() {
             if let Some(path) = st.pending_import.take() {
                 let url = song.engine_url.clone();
-                st.spawn(ctx, "Listening to vocal (notes and lyrics)", move || {
+                st.spawn(ctx, t!("Listening to vocal (notes and lyrics)", "Escuchando la voz (notas y letra)"), move || {
                     let r = read_vocal_as_wav(&path).and_then(|wav| client(&url)?.transcribe(&wav, ""));
                     Done::ImportVocal(path, r)
                 });
@@ -547,7 +547,7 @@ pub fn create(params: Arc<VsParams>, shared: Arc<Shared>, bridge: Arc<Bridge>) -
             let lyrics = lyrics_of(&song, &melody);
             if st.connected && !song.active().voice.is_empty() && !melody.is_empty() {
                 match lyrics.problems.first() {
-                    Some(p) => st.fail(format!("Skipping re-render: lyrics no longer match notes ({p})")),
+                    Some(p) => st.fail(tf!("Skipping re-render: lyrics no longer match notes ({p})", "No se vuelve a cantar: la letra ya no cuadra con las notas ({p})")),
                     None => render_tracks(ctx, &shared, st, &song, &[song.active_track], false),
                 }
             }
@@ -654,7 +654,7 @@ fn record_midi(shared: &Shared, st: &mut Ui, song: &mut SongState) {
         if !take.touched.is_empty() {
             // Disarm so a DAW MIDI clip won't re-record itself on Play.
             shared.rec_armed.store(false, Ordering::Relaxed);
-            st.ok(format!("Recorded notes on {} track(s): singing… (REC disarmed)", take.touched.len()));
+            st.ok(tf!("Recorded notes on {} track(s): singing… (REC disarmed)", "Grabadas las notas en {} pista(s): cantando… (REC desarmado)", take.touched.len()));
             for id in take.touched {
                 if !st.pending_render.contains(&id) {
                     st.pending_render.push(id);
@@ -674,7 +674,7 @@ fn commit_recorded(st: &mut Ui, song: &mut SongState, lane: usize, start: f64, e
     } else {
         let (name, voice, expr, lang) = {
             let b = &song.tracks[base];
-            (format!("{} · choir {lane}", b.name), b.voice.clone(), b.expression.clone(), b.language.clone())
+            (tf!("{} · choir {lane}", "{} · coro {lane}", b.name), b.voice.clone(), b.expression.clone(), b.language.clone())
         };
         let i = song.add_track(name, voice);
         song.tracks[i].expression = expr;
@@ -707,24 +707,24 @@ fn midi_settings_window(ctx: &egui::Context, st: &mut Ui) {
         .frame(egui::Frame::default().fill(t::PANEL).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(10)).inner_margin(egui::Margin::same(14)))
         .show(ctx, |ui| {
             ui.set_width(300.0);
-            ui.label(egui::RichText::new("INPUT").size(10.0).color(t::TEXT_FAINT).strong());
+            ui.label(egui::RichText::new(t!("INPUT", "ENTRADA")).size(10.0).color(t::TEXT_FAINT).strong());
             let label = match &cfg.device {
-                None => "All devices".to_string(),
+                None => t!("All devices", "Todos los dispositivos").to_string(),
                 Some(d) if ports.contains(d) => d.clone(),
-                Some(d) => format!("{d} (disconnected)"),
+                Some(d) => tf!("{d} (disconnected)", "{d} (desconectado)"),
             };
             egui::ComboBox::from_id_salt("midi-device").width(290.0).selected_text(label).show_ui(ui, |ui| {
-                ui.selectable_value(&mut cfg.device, None, "All devices");
+                ui.selectable_value(&mut cfg.device, None, t!("All devices", "Todos los dispositivos"));
                 for p in &ports {
                     ui.selectable_value(&mut cfg.device, Some(p.clone()), p);
                 }
             });
             if ports.is_empty() {
-                ui.label(egui::RichText::new("No MIDI devices connected. Plug one in and it will appear here within a few seconds.").size(11.0).color(t::TEXT_DIM));
+                ui.label(egui::RichText::new(t!("No MIDI devices connected. Plug one in and it will appear here within a few seconds.", "No hay dispositivos MIDI conectados. Al enchufar uno aparece aquí en unos segundos.")).size(11.0).color(t::TEXT_DIM));
             }
             ui.add_space(8.0);
-            ui.label(egui::RichText::new("CHANNEL").size(10.0).color(t::TEXT_FAINT).strong());
-            let ch_label = |c: u8| if c == 0 { "Omni (all)".to_string() } else { format!("Channel {c}") };
+            ui.label(egui::RichText::new(t!("CHANNEL", "CANAL")).size(10.0).color(t::TEXT_FAINT).strong());
+            let ch_label = |c: u8| if c == 0 { t!("Omni (all)", "Omni (todos)").to_string() } else { tf!("Channel {c}", "Canal {c}") };
             egui::ComboBox::from_id_salt("midi-channel").width(290.0).selected_text(ch_label(cfg.channel)).show_ui(ui, |ui| {
                 for c in 0..=16u8 {
                     ui.selectable_value(&mut cfg.channel, c, ch_label(c));
@@ -737,17 +737,17 @@ fn midi_settings_window(ctx: &egui::Context, st: &mut Ui) {
                     Some((port, ago)) => {
                         let lit = ago < 250;
                         ui.painter().circle_filled(r.center(), 4.5, if lit { t::TEAL } else { t::TEXT_FAINT });
-                        let when = if ago < 2_000 { "just now".to_string() } else { format!("{} s ago", ago / 1000) };
-                        ui.label(egui::RichText::new(format!("Last note: {port} · {when}")).size(11.5).color(t::TEXT_DIM));
+                        let when = if ago < 2_000 { t!("just now", "ahora").to_string() } else { tf!("{} s ago", "hace {} s", ago / 1000) };
+                        ui.label(egui::RichText::new(tf!("Last note: {port} · {when}", "Última nota: {port} · {when}")).size(11.5).color(t::TEXT_DIM));
                     }
                     None => {
                         ui.painter().circle_filled(r.center(), 4.5, t::TEXT_FAINT);
-                        ui.label(egui::RichText::new("No notes received yet").size(11.5).color(t::TEXT_DIM));
+                        ui.label(egui::RichText::new(t!("No notes received yet", "Aún no ha llegado ninguna nota")).size(11.5).color(t::TEXT_DIM));
                     }
                 }
             });
             ui.add_space(4.0);
-            ui.label(egui::RichText::new("To record: arm REC, press Play, and play. Notes also sound on piano.").size(11.0).color(t::TEXT_FAINT));
+            ui.label(egui::RichText::new(t!("To record: arm REC, press Play, and play. Notes also sound on piano.", "Para grabar: REC, play y toca. Las notas también suenan en piano.")).size(11.0).color(t::TEXT_FAINT));
         });
     if cfg != before {
         ext_midi::set_settings(cfg);
@@ -782,7 +782,7 @@ fn receive(ui: &mut Ui, song: &mut SongState, shared: &Shared, bridge: &Bridge) 
                     }
                 }
                 ui.connected = true;
-                ui.ok(format!("Engine connected · {} voices", v.len()));
+                ui.ok(tf!("Engine connected · {} voices", "Motor conectado · {} voces", v.len()));
                 *bridge.voices.lock().unwrap() = v.clone();
                 ui.voices = v;
             }
@@ -800,7 +800,7 @@ fn receive(ui: &mut Ui, song: &mut SongState, shared: &Shared, bridge: &Bridge) 
                 }
                 song.key = r.key.clone();
                 song.chord_spans = r.chords.iter().map(|c| (c.start, c.end, c.name.clone())).collect();
-                ui.ok(format!("Lyrics ready · {} · {} attempt(s)", r.model.rsplit('/').next().unwrap_or(&r.model), r.attempts));
+                ui.ok(tf!("Lyrics ready · {} · {} attempt(s)", "Letra lista · {} · {} intento(s)", r.model.rsplit('/').next().unwrap_or(&r.model), r.attempts));
             }
             Done::Lyrics(_, _, Err(e)) => ui.fail(format!("{e:#}")),
             Done::Render(results, err, final_quality) => {
@@ -824,28 +824,28 @@ fn receive(ui: &mut Ui, song: &mut SongState, shared: &Shared, bridge: &Bridge) 
                 publish_mix(ui, song, shared);
                 match err {
                     Some(msg) => ui.fail(msg),
-                    None if count > 1 => ui.ok(format!("{count} voices rendered in parallel · Press Space to play")),
-                    None => ui.ok(format!("Vocal rendered · {last_secs:.1} s · Press Space to play")),
+                    None if count > 1 => ui.ok(tf!("{count} voices rendered in parallel · Press Space to play", "{count} voces renderizadas en paralelo · Espacio para escuchar")),
+                    None => ui.ok(tf!("Vocal rendered · {last_secs:.1} s · Press Space to play", "Voz renderizada · {last_secs:.1} s · Espacio para escuchar")),
                 }
             }
             Done::OpenProject(Some(path)) => open_project_path(ui, song, shared, &path),
-            Done::OpenProject(None) => ui.ok("Open project cancelled"),
+            Done::OpenProject(None) => ui.ok(t!("Open project cancelled", "Abrir proyecto cancelado")),
             Done::SaveProject(Some(path)) => save_project_path(ui, song, &path),
-            Done::SaveProject(None) => ui.ok("Save project cancelled"),
+            Done::SaveProject(None) => ui.ok(t!("Save project cancelled", "Guardar proyecto cancelado")),
             Done::ImportMidi(Some(path)) => {
                 song.midi_path = path.to_string_lossy().into_owned();
                 load_midi(ui, song);
                 ui.dirty = true;
             }
-            Done::ImportMidi(None) => ui.ok("Import cancelled"),
+            Done::ImportMidi(None) => ui.ok(t!("Import cancelled", "Importación cancelada")),
             Done::ImportVocalFile(Some(path)) => ui.pending_import = Some(path),
-            Done::ImportVocalFile(None) => ui.ok("Import cancelled"),
+            Done::ImportVocalFile(None) => ui.ok(t!("Import cancelled", "Importación cancelada")),
             Done::ImportVocal(path, Ok(t)) => apply_transcription(ui, song, &path, t),
-            Done::ImportVocal(_, Err(e)) => ui.fail(format!("Could not import vocal: {e:#}")),
+            Done::ImportVocal(_, Err(e)) => ui.fail(tf!("Could not import vocal: {e:#}", "No se pudo importar la voz: {e:#}")),
             Done::ExportWav(Some(path)) => export_wav_to_path(ui, song, &path),
-            Done::ExportWav(None) => ui.ok("Export cancelled"),
+            Done::ExportWav(None) => ui.ok(t!("Export cancelled", "Exportación cancelada")),
             Done::ExportMidi(Some(path)) => export_midi_to_path(ui, song, &path),
-            Done::ExportMidi(None) => ui.ok("MIDI export cancelled"),
+            Done::ExportMidi(None) => ui.ok(t!("MIDI export cancelled", "Exportación MIDI cancelada")),
         }
     }
 }
@@ -854,12 +854,12 @@ fn receive(ui: &mut Ui, song: &mut SongState, shared: &Shared, bridge: &Bridge) 
 /// whose notes, lyrics, curves, voice, or expression changed. Blocked while singing.
 fn undo_redo(st: &mut Ui, song: &mut SongState, shared: &Shared, redo: bool) {
     if st.is_singing() {
-        st.fail("Wait for rendering to finish before undoing");
+        st.fail(t!("Wait for rendering to finish before undoing", "Espera a que termine de cantar para deshacer"));
         return;
     }
     let changed = if redo { st.history.redo(song) } else { st.history.undo(song) };
     let Some(changed) = changed else {
-        st.ok(if redo { "Nothing to redo" } else { "Nothing to undo" });
+        st.ok(if redo { t!("Nothing to redo", "No hay nada que rehacer") } else { t!("Nothing to undo", "No hay nada que deshacer") });
         return;
     };
     for tr in &song.tracks {
@@ -878,7 +878,7 @@ fn undo_redo(st: &mut Ui, song: &mut SongState, shared: &Shared, redo: bool) {
     st.dirty = true;
     st.mix_dirty = true;
     publish_mix(st, song, shared);
-    st.ok(if redo { "Redone" } else { "Undone" });
+    st.ok(if redo { t!("Redone", "Rehecho") } else { t!("Undone", "Deshecho") });
 }
 
 fn new_project(st: &mut Ui, song: &mut SongState, shared: &Shared) {
@@ -892,7 +892,7 @@ fn new_project(st: &mut Ui, song: &mut SongState, shared: &Shared) {
     st.rerender = false;
     shared.command.store(CMD_STOP, Ordering::Release);
     publish_mix(st, song, shared);
-    st.ok("New project created");
+    st.ok(t!("New project created", "Nuevo proyecto creado"));
 }
 
 fn open_project_path(st: &mut Ui, song: &mut SongState, shared: &Shared, path: &Path) {
@@ -921,9 +921,9 @@ fn open_project_path(st: &mut Ui, song: &mut SongState, shared: &Shared, path: &
             st.recent = recent_projects();
             shared.command.store(CMD_STOP, Ordering::Release);
             publish_mix(st, song, shared);
-            st.ok(format!("Opened project: {name} ({n_tracks} track(s))"));
+            st.ok(tf!("Opened project: {name} ({n_tracks} track(s))", "Proyecto abierto: {name} ({n_tracks} pista(s))"));
         }
-        Err(e) => st.fail(format!("Could not open {}: {e:#}", path.display())),
+        Err(e) => st.fail(tf!("Could not open {}: {e:#}", "No se pudo abrir {}: {e:#}", path.display())),
     }
 }
 
@@ -933,9 +933,9 @@ fn save_project_path(st: &mut Ui, song: &mut SongState, path: &Path) {
         Ok(()) => {
             st.dirty = false;
             st.recent = recent_projects();
-            st.ok(format!("Project saved to {}", path.display()));
+            st.ok(tf!("Project saved to {}", "Proyecto guardado en {}", path.display()));
         }
-        Err(e) => st.fail(format!("Could not save: {e:#}")),
+        Err(e) => st.fail(tf!("Could not save: {e:#}", "No se pudo guardar: {e:#}")),
     }
 }
 
@@ -951,7 +951,7 @@ fn export_wav_to_path(st: &mut Ui, song: &SongState, path: &Path) {
     let path = if path.extension().is_none() { path.with_extension("wav") } else { path.to_path_buf() };
     let stems = build_audible_stems(st, song);
     if stems.is_empty() {
-        st.fail("No rendered tracks to export");
+        st.fail(t!("No rendered tracks to export", "No hay pistas renderizadas para exportar"));
         return;
     }
     let res = if stems.len() == 1 {
@@ -964,13 +964,14 @@ fn export_wav_to_path(st: &mut Ui, song: &SongState, path: &Path) {
             .and_then(|(bytes, start_s)| std::fs::write(&path, bytes).map(|()| start_s).map_err(anyhow::Error::from))
     };
     match res {
-        Ok(start_s) if start_s < -0.0005 => st.ok(format!(
+        Ok(start_s) if start_s < -0.0005 => st.ok(tf!(
             "Exported {} · starts {:.0} ms before bar 1",
+            "Exportado {} · empieza {:.0} ms antes del compás 1",
             path.display(),
             -start_s * 1000.0
         )),
-        Ok(_) => st.ok(format!("Exported {}", path.display())),
-        Err(e) => st.fail(format!("Could not save {}: {e:#}", path.display())),
+        Ok(_) => st.ok(tf!("Exported {}", "Exportado {}", path.display())),
+        Err(e) => st.fail(tf!("Could not save {}: {e:#}", "No se pudo guardar {}: {e:#}", path.display())),
     }
 }
 
@@ -987,14 +988,14 @@ fn export_midi_to_path(st: &mut Ui, song: &SongState, path: &Path) {
         owned.push((tr.name.clone(), mel, tokens));
     }
     if owned.is_empty() {
-        st.fail("No MIDI notes to export");
+        st.fail(t!("No MIDI notes to export", "No hay notas MIDI para exportar"));
         return;
     }
     let refs: Vec<(&str, &[MidiNote], &[String])> =
         owned.iter().map(|(n, m, l)| (n.as_str(), m.as_slice(), l.as_slice())).collect();
     match midi::write_smf(song.bpm, &refs).and_then(|b| std::fs::write(&path, b).map_err(anyhow::Error::from)) {
-        Ok(()) => st.ok(format!("MIDI exported ({} track(s)) to {}", owned.len(), path.display())),
-        Err(e) => st.fail(format!("Could not export MIDI: {e:#}")),
+        Ok(()) => st.ok(tf!("MIDI exported ({} track(s)) to {}", "MIDI exportado ({} pista(s)) en {}", owned.len(), path.display())),
+        Err(e) => st.fail(tf!("Could not export MIDI: {e:#}", "No se pudo exportar MIDI: {e:#}")),
     }
 }
 
@@ -1009,17 +1010,17 @@ fn spawn_dialog(ctx: &egui::Context, st: &mut Ui, job: impl FnOnce() -> Done + S
 }
 
 fn spawn_open_project_dialog(ctx: &egui::Context, st: &mut Ui) {
-    spawn_dialog(ctx, st, || Done::OpenProject(pick_open_file("Open VocalSynth project (.vsp)", &["vsp", "json"])));
+    spawn_dialog(ctx, st, || Done::OpenProject(pick_open_file(t!("Open VocalSynth project (.vsp)", "Abrir proyecto VocalSynth (.vsp)"), &["vsp", "json"])));
 }
 
 fn spawn_save_project_dialog(ctx: &egui::Context, st: &mut Ui, song: &SongState) {
     let default_name = format!("{}.vsp", song.project_name());
-    spawn_dialog(ctx, st, move || Done::SaveProject(pick_save_file("Save VocalSynth project", &default_name)));
+    spawn_dialog(ctx, st, move || Done::SaveProject(pick_save_file(t!("Save VocalSynth project", "Guardar proyecto VocalSynth"), &default_name)));
 }
 
 fn spawn_import_vocal_dialog(ctx: &egui::Context, st: &mut Ui) {
     spawn_dialog(ctx, st, || {
-        Done::ImportVocalFile(pick_open_file("Import sung vocal (WAV, MP3, M4A, AIFF, or FLAC; dry solo vocal)", VOCAL_EXTS))
+        Done::ImportVocalFile(pick_open_file(t!("Import sung vocal (WAV, MP3, M4A, AIFF, or FLAC; dry solo vocal)", "Importar voz cantada (WAV, MP3, M4A, AIFF o FLAC; voz sola y seca)"), VOCAL_EXTS))
     });
 }
 
@@ -1032,10 +1033,10 @@ const VOCAL_EXTS: &[&str] = &["wav", "wave", "mp3", "m4a", "aac", "aif", "aiff",
 fn read_vocal_as_wav(path: &Path) -> anyhow::Result<Vec<u8>> {
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
     if ext == "wav" || ext == "wave" {
-        return std::fs::read(path).map_err(|e| anyhow::anyhow!("could not read {}: {e}", path.display()));
+        return std::fs::read(path).map_err(|e| anyhow::anyhow!("{}", tf!("could not read {}: {e}", "no se pudo leer {}: {e}", path.display())));
     }
     if !VOCAL_EXTS.contains(&ext.as_str()) {
-        anyhow::bail!("unsupported .{ext} format: use WAV, MP3, M4A, AIFF, or FLAC");
+        anyhow::bail!("{}", tf!("unsupported .{ext} format: use WAV, MP3, M4A, AIFF, or FLAC", "formato .{ext} no soportado: usa WAV, MP3, M4A, AIFF o FLAC"));
     }
     let tmp = std::env::temp_dir().join(format!("vocalsynth-import-{}-{}.wav", std::process::id(), rand_tag()));
     let out = std::process::Command::new("/usr/bin/afconvert")
@@ -1043,15 +1044,18 @@ fn read_vocal_as_wav(path: &Path) -> anyhow::Result<Vec<u8>> {
         .arg(path)
         .arg(&tmp)
         .output()
-        .map_err(|e| anyhow::anyhow!("could not run afconvert: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("{}", tf!("could not run afconvert: {e}", "no se pudo ejecutar afconvert: {e}")))?;
     let result = if out.status.success() {
-        std::fs::read(&tmp).map_err(|e| anyhow::anyhow!("could not read converted file: {e}"))
+        std::fs::read(&tmp).map_err(|e| anyhow::anyhow!("{}", tf!("could not read converted file: {e}", "no se pudo leer la conversión: {e}")))
     } else {
         Err(anyhow::anyhow!(
+            "{}",
+            tf!(
             "could not convert {} to WAV: {}",
-            path.file_name().and_then(|n| n.to_str()).unwrap_or("the file"),
+            "no se pudo convertir {} a WAV: {}",
+            path.file_name().and_then(|n| n.to_str()).unwrap_or(t!("the file", "el archivo")),
             String::from_utf8_lossy(&out.stderr).trim()
-        ))
+        )))
     };
     let _ = std::fs::remove_file(&tmp);
     result
@@ -1066,10 +1070,10 @@ fn rand_tag() -> u128 {
 /// phrase-grouped lyrics, language, and actual pitch contour, then triggers rendering.
 fn apply_transcription(st: &mut Ui, song: &mut SongState, path: &Path, t: Transcription) {
     if t.notes.is_empty() {
-        st.fail("No sung notes detected: use a solo vocal without instruments or heavy reverb");
+        st.fail(t!("No sung notes detected: use a solo vocal without instruments or heavy reverb", "No se oyó ninguna nota cantada: usa una voz sola, sin instrumentos ni mucha reverb"));
         return;
     }
-    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Imported vocal").to_string();
+    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or(t!("Imported vocal", "Voz importada")).to_string();
     // Singer: the active track's voice; Nishiren's terms disallow lyrics not written by
     // the human author, so Chiaki is used by default.
     let current = song.active().voice.clone();
@@ -1128,18 +1132,19 @@ fn apply_transcription(st: &mut Ui, song: &mut SongState, path: &Path, t: Transc
     st.rerender = true;
     let name = st.voices.iter().find(|v| v.id == voice).map(|v| v.name.clone()).unwrap_or(voice);
     if ok {
-        st.ok(format!(
+        st.ok(tf!(
             "Vocal imported: {} notes, {} lyrics · sung by {name}. Review lyrics and notes",
+            "Voz importada: {} notas, letra en {} · la canta {name}. Revisa la letra y las notas",
             mel.len(),
-            if language == "es" { "Spanish" } else { "English" }
+            if language == "es" { t!("Spanish", "español") } else { t!("English", "inglés") }
         ));
     } else {
-        st.fail("Vocal imported, but lyrics don't match notes: review before rendering");
+        st.fail(t!("Vocal imported, but lyrics don't match notes: review before rendering", "Voz importada, pero la letra no cuadra con las notas: revísala antes de cantar"));
     }
 }
 
 fn spawn_import_midi_dialog(ctx: &egui::Context, st: &mut Ui) {
-    spawn_dialog(ctx, st, || Done::ImportMidi(pick_open_file("Import MIDI file", &["mid", "midi"])));
+    spawn_dialog(ctx, st, || Done::ImportMidi(pick_open_file(t!("Import MIDI file", "Importar archivo MIDI"), &["mid", "midi"])));
 }
 
 /// Always export WAV in final quality: if any voice was rendered as a draft (20 steps,
@@ -1153,7 +1158,7 @@ fn request_export_wav(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &
         })
         .collect();
     if st.busy.is_some() {
-        st.ok("Currently singing: wait for it to finish and export again");
+        st.ok(t!("Currently singing: wait for it to finish and export again", "Está cantando: espera a que termine y vuelve a exportar"));
         return;
     }
     if drafts.is_empty() {
@@ -1168,18 +1173,18 @@ fn request_export_wav(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &
         st.pending_export = false;
         spawn_export_wav_dialog(ctx, st, song);
     } else {
-        st.ok("Rendering in final quality before exporting…");
+        st.ok(t!("Rendering in final quality before exporting…", "Cantando en calidad final antes de exportar…"));
     }
 }
 
 fn spawn_export_wav_dialog(ctx: &egui::Context, st: &mut Ui, song: &SongState) {
     let default_name = format!("{}_vocal.wav", song.project_name());
-    spawn_dialog(ctx, st, move || Done::ExportWav(pick_save_file("Export WAV mix", &default_name)));
+    spawn_dialog(ctx, st, move || Done::ExportWav(pick_save_file(t!("Export WAV mix", "Exportar mezcla WAV"), &default_name)));
 }
 
 fn spawn_export_midi_dialog(ctx: &egui::Context, st: &mut Ui, song: &SongState) {
     let default_name = format!("{}.mid", song.project_name());
-    spawn_dialog(ctx, st, move || Done::ExportMidi(pick_save_file("Export MIDI notes", &default_name)));
+    spawn_dialog(ctx, st, move || Done::ExportMidi(pick_save_file(t!("Export MIDI notes", "Exportar notas MIDI"), &default_name)));
 }
 
 /// Native open-file dialog (macOS via `osascript`, Windows/Linux via `rfd`).
@@ -1200,7 +1205,7 @@ fn pick_open_file(prompt: &str, exts: &[&str]) -> Option<PathBuf> {
 fn pick_open_file(prompt: &str, exts: &[&str]) -> Option<PathBuf> {
     let mut dlg = rfd::FileDialog::new().set_title(prompt);
     if !exts.is_empty() {
-        dlg = dlg.add_filter("Supported files", exts);
+        dlg = dlg.add_filter(t!("Supported files", "Archivos compatibles"), exts);
     }
     dlg.pick_file()
 }
@@ -1226,7 +1231,7 @@ fn pick_save_file(prompt: &str, default_name: &str) -> Option<PathBuf> {
 
 fn fetch_voices(ctx: &egui::Context, ui: &mut Ui, song: &SongState) {
     let url = song.engine_url.clone();
-    ui.spawn(ctx, "Connecting to engine", move || {
+    ui.spawn(ctx, t!("Connecting to engine", "Conectando con el motor"), move || {
         Done::Voices(client(&url).and_then(|c| {
             let voices = c.voices()?;
             // RVC is optional: if the engine doesn't have it configured, the list stays empty.
@@ -1240,10 +1245,10 @@ fn load_midi(st: &mut Ui, song: &mut SongState) {
     let path = song.midi_path.trim().trim_matches('\'').trim_matches('"').to_string();
     match std::fs::read(&path).map_err(anyhow::Error::from).and_then(|b| midi::read(&b)) {
         Ok(m) => match song.set_midi(&path, &m) {
-            Ok(()) => st.ok(format!("MIDI loaded · {} part(s) · {:.1} BPM", m.parts.len(), m.tempo_bpm)),
+            Ok(()) => st.ok(tf!("MIDI loaded · {} part(s) · {:.1} BPM", "MIDI cargado · {} parte(s) · {:.1} BPM", m.parts.len(), m.tempo_bpm)),
             Err(e) => st.fail(format!("{e:#}")),
         },
-        Err(e) => st.fail(format!("Could not read {path}: {e:#}")),
+        Err(e) => st.fail(tf!("Could not read {path}: {e:#}", "No se pudo leer {path}: {e:#}")),
     }
 }
 
@@ -1298,7 +1303,7 @@ fn render_tracks(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &SongS
     }
     let url = song.engine_url.clone();
     let bpm = song.bpm;
-    let label = if jobs.len() > 1 { "Singing voices" } else { "Singing" };
+    let label = if jobs.len() > 1 { t!("Singing voices", "Cantando voces") } else { t!("Singing", "Cantando") };
     st.spawn(ctx, label, move || {
         let c = match client(&url) {
             Ok(c) => c,
@@ -1570,65 +1575,78 @@ fn top_bar(
 
                 // Project menu with vector icons (no Unicode glyphs missing from the font)
                 let proj_title = format!("{}{}", song.project_name(), if st.dirty { " •" } else { "" });
-                let menu_resp = ui.menu_button(egui::RichText::new("Project   ").size(12.5).color(t::TEXT), |ui| {
+                let menu_resp = ui.menu_button(egui::RichText::new(t!("Project   ", "Proyecto   ")).size(12.5).color(t::TEXT), |ui| {
                     ui.set_min_width(236.0);
-                    if menu_item(ui, MenuIcon::New, "New project", "⌘N", true) {
+                    if menu_item(ui, MenuIcon::New, t!("New project", "Nuevo proyecto"), "⌘N", true) {
                         new_project(st, song, shared);
                         ui.close_menu();
                     }
-                    if menu_item(ui, MenuIcon::Open, "Open project…", "⌘O", true) {
+                    if menu_item(ui, MenuIcon::Open, t!("Open project…", "Abrir proyecto…"), "⌘O", true) {
                         spawn_open_project_dialog(ctx, st);
                         ui.close_menu();
                     }
-                    if menu_item(ui, MenuIcon::Undo, "Undo", "⌘Z", st.history.can_undo()) {
+                    if menu_item(ui, MenuIcon::Undo, t!("Undo", "Deshacer"), "⌘Z", st.history.can_undo()) {
                         undo_redo(st, song, shared, false);
                         ui.close_menu();
                     }
-                    if menu_item(ui, MenuIcon::Redo, "Redo", "Shift+⌘Z", st.history.can_redo()) {
+                    if menu_item(ui, MenuIcon::Redo, t!("Redo", "Rehacer"), "Shift+⌘Z", st.history.can_redo()) {
                         undo_redo(st, song, shared, true);
                         ui.close_menu();
                     }
                     ui.separator();
-                    if menu_item(ui, MenuIcon::Save, "Save", "⌘S", true) {
+                    if menu_item(ui, MenuIcon::Save, t!("Save", "Guardar"), "⌘S", true) {
                         save_project_or_dialog(ctx, st, song);
                         ui.close_menu();
                     }
-                    if menu_item(ui, MenuIcon::SaveAs, "Save as…", "Shift+⌘S", true) {
+                    if menu_item(ui, MenuIcon::SaveAs, t!("Save as…", "Guardar como…"), "Shift+⌘S", true) {
                         spawn_save_project_dialog(ctx, st, song);
                         ui.close_menu();
                     }
                     ui.separator();
-                    if menu_item(ui, MenuIcon::ImportMidi, "Import MIDI…", "", true) {
+                    if menu_item(ui, MenuIcon::ImportMidi, t!("Import MIDI…", "Importar MIDI…"), "", true) {
                         spawn_import_midi_dialog(ctx, st);
                         ui.close_menu();
                     }
                     let can_listen = st.connected && st.busy.is_none();
                     // Solo vocal WAV: AI extracts notes, lyrics, and pitch so a singer can re-sing it
-                    if menu_item(ui, MenuIcon::ImportVocal, "Import sung vocal…", "", can_listen) {
+                    if menu_item(ui, MenuIcon::ImportVocal, t!("Import sung vocal…", "Importar voz cantada…"), "", can_listen) {
                         spawn_import_vocal_dialog(ctx, st);
                         ui.close_menu();
                     }
                     let has_any_notes = song.tracks.iter().any(|tr| !tr.notes.is_empty());
-                    if menu_item(ui, MenuIcon::ExportMidi, "Export MIDI…", "", has_any_notes) {
+                    if menu_item(ui, MenuIcon::ExportMidi, t!("Export MIDI…", "Exportar MIDI…"), "", has_any_notes) {
                         spawn_export_midi_dialog(ctx, st, song);
                         ui.close_menu();
                     }
-                    if menu_item(ui, MenuIcon::ExportWav, "Export WAV…", "", has_audio) {
+                    if menu_item(ui, MenuIcon::ExportWav, t!("Export WAV…", "Exportar WAV…"), "", has_audio) {
                         request_export_wav(ctx, shared, st, song);
                         ui.close_menu();
                     }
                     if !st.recent.is_empty() {
                         ui.separator();
-                        ui.label(egui::RichText::new("RECENT").size(9.5).color(t::TEXT_FAINT).strong());
+                        ui.label(egui::RichText::new(t!("RECENT", "RECIENTES")).size(9.5).color(t::TEXT_FAINT).strong());
                         let recents = st.recent.clone();
                         for p in recents {
-                            let label = p.file_name().and_then(|n| n.to_str()).unwrap_or("project.vsp");
+                            let label = p.file_name().and_then(|n| n.to_str()).unwrap_or(t!("project.vsp", "proyecto.vsp"));
                             if menu_item(ui, MenuIcon::Recent, label, "", true) {
                                 open_project_path(st, song, shared, &p);
                                 ui.close_menu();
                             }
                         }
                     }
+                    // App language (each name in its own language, so it can always be found)
+                    ui.separator();
+                    ui.label(egui::RichText::new(t!("LANGUAGE", "IDIOMA")).size(9.5).color(t::TEXT_FAINT).strong());
+                    ui.horizontal(|ui| {
+                        let cur = crate::i18n::lang();
+                        for (l, name) in [(crate::i18n::Lang::En, "English"), (crate::i18n::Lang::Es, "Español")] {
+                            if ui.selectable_label(cur == l, egui::RichText::new(name).size(12.0)).clicked() && cur != l {
+                                crate::i18n::set_lang(l);
+                                ctx.request_repaint();
+                                ui.close_menu();
+                            }
+                        }
+                    });
                 });
                 // Small vector dropdown triangle next to "Project"
                 let mr = menu_resp.response.rect;
@@ -1651,10 +1669,10 @@ fn top_bar(
                 if !compact {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     let can = !st.is_singing();
-                    if icon_button(ui, TopIcon::Undo, false, can && st.history.can_undo()).on_hover_text("Undo (⌘Z)").clicked() {
+                    if icon_button(ui, TopIcon::Undo, false, can && st.history.can_undo()).on_hover_text(t!("Undo (⌘Z)", "Deshacer (⌘Z)")).clicked() {
                         undo_redo(st, song, shared, false);
                     }
-                    if icon_button(ui, TopIcon::Redo, false, can && st.history.can_redo()).on_hover_text("Redo (Shift+⌘Z)").clicked() {
+                    if icon_button(ui, TopIcon::Redo, false, can && st.history.can_redo()).on_hover_text(t!("Redo (Shift+⌘Z)", "Rehacer (Shift+⌘Z)")).clicked() {
                         undo_redo(st, song, shared, true);
                     }
                 }
@@ -1662,7 +1680,7 @@ fn top_bar(
 
                 // Transport
                 let playing = shared.previewing.load(Ordering::Relaxed);
-                if transport_button(ui, "start", false, false, true).on_hover_text("Return to start").clicked() {
+                if transport_button(ui, "start", false, false, true).on_hover_text(t!("Return to start", "Al inicio")).clicked() {
                     shared.seek_s.store(f32::NAN, Ordering::Relaxed);
                     if playing {
                         shared.command.store(CMD_PLAY, Ordering::Release);
@@ -1670,30 +1688,30 @@ fn top_bar(
                 }
                 let armed = shared.rec_armed.load(Ordering::Relaxed);
                 let icon = if playing { "stop" } else { "play" };
-                if transport_button(ui, icon, true, playing, has_audio || playing || armed).on_hover_text("Play / Stop (Space)").clicked() {
+                if transport_button(ui, icon, true, playing, has_audio || playing || armed).on_hover_text(t!("Play / Stop (Space)", "Reproducir / parar (Espacio)")).clicked() {
                     toggle_play(shared, has_audio || armed);
                 }
                 if STANDALONE.load(Ordering::Relaxed) {
-                    let tip = if armed { "Recording MIDI keyboard: press Play and play. Click to disarm" } else { "Record MIDI keyboard: arm, press Play, and play" };
+                    let tip = if armed { t!("Recording MIDI keyboard: press Play and play. Click to disarm", "Grabando el teclado MIDI: dale Play y toca. Clic para desarmar") } else { t!("Record MIDI keyboard: arm, press Play, and play", "Grabar el teclado MIDI: arma, dale Play y toca") };
                     if icon_button(ui, TopIcon::Record, armed, true).on_hover_text(tip).clicked() {
                         shared.rec_armed.store(!armed, Ordering::Relaxed);
                         if armed {
-                            st.ok("Recording disarmed");
+                            st.ok(t!("Recording disarmed", "Grabación desarmada"));
                         } else {
-                            st.ok("REC armed: press Play and play your keyboard");
+                            st.ok(t!("REC armed: press Play and play your keyboard", "REC armado: dale Play y toca en tu teclado"));
                         }
                     }
                     #[cfg(target_os = "macos")]
-                    if icon_button(ui, TopIcon::Midi, st.show_midi, true).on_hover_text("MIDI settings: device and channel").clicked() {
+                    if icon_button(ui, TopIcon::Midi, st.show_midi, true).on_hover_text(t!("MIDI settings: device and channel", "Configuración MIDI: dispositivo y canal")).clicked() {
                         st.show_midi = !st.show_midi;
                     }
                 } else {
                     // Inside a DAW, recording is controlled by the DAW's record button: indicator only here.
                     let rec = shared.host_recording.load(Ordering::Relaxed);
                     let tip = if rec {
-                        "Recording: the DAW is recording and notes on this track are written here"
+                        t!("Recording: the DAW is recording and notes on this track are written here", "Grabando: el DAW está grabando y las notas de esta pista se escriben aquí")
                     } else {
-                        "To record notes here, record in the DAW (track selected or armed)"
+                        t!("To record notes here, record in the DAW (track selected or armed)", "Para grabar notas aquí, graba en el DAW (pista seleccionada o armada)")
                     };
                     icon_button(ui, TopIcon::Record, rec, false).on_hover_text(tip);
                 }
@@ -1717,10 +1735,10 @@ fn top_bar(
                 // Tempo and key in a single capsule.
                 let key = song.key.clone();
                 egui::Frame::default().fill(t::BG).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::symmetric(10, 8)).show(ui, |ui| {
-                    let key_tip = key.as_deref().map(|k| format!(" · Key: {k}")).unwrap_or_default();
+                    let key_tip = key.as_deref().map(|k| tf!(" · Key: {k}", " · Tonalidad: {k}")).unwrap_or_default();
                     if !STANDALONE.load(Ordering::Relaxed) && shared.host_bpm.load(Ordering::Relaxed) > 0.0 {
                         ui.label(egui::RichText::new(format!("{:.1} BPM", song.bpm)).color(t::TEXT))
-                            .on_hover_text(format!("Follows the DAW project tempo{key_tip}"));
+                            .on_hover_text(tf!("Follows the DAW project tempo{key_tip}", "Sigue el tempo del proyecto del DAW{key_tip}"));
                     } else {
                         let r = ui.add(egui::DragValue::new(&mut song.bpm).range(40.0..=250.0).speed(0.1).max_decimals(1).suffix(" BPM"));
                         if tight && !key_tip.is_empty() {
@@ -1732,25 +1750,25 @@ fn top_bar(
                         let (r, _) = ui.allocate_exact_size(Vec2::new(1.0, 16.0), Sense::hover());
                         ui.painter().rect_filled(r, CornerRadius::ZERO, t::BORDER);
                         ui.add_space(4.0);
-                        ui.label(egui::RichText::new(k).color(t::TEAL)).on_hover_text("Key");
+                        ui.label(egui::RichText::new(k).color(t::TEAL)).on_hover_text(t!("Key", "Tonalidad"));
                     }
                 });
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
                     if STANDALONE.load(Ordering::Relaxed)
-                        && icon_button(ui, TopIcon::Maximize, false, true).on_hover_text("Maximize / restore window").clicked()
+                        && icon_button(ui, TopIcon::Maximize, false, true).on_hover_text(t!("Maximize / restore window", "Maximizar / restaurar ventana")).clicked()
                     {
                         crate::window::toggle_maximize();
                     }
-                    if icon_button(ui, TopIcon::Export, false, has_audio).on_hover_text("Export WAV (mix). Export MIDI is in the Project menu").clicked() {
+                    if icon_button(ui, TopIcon::Export, false, has_audio).on_hover_text(t!("Export WAV (mix). Export MIDI is in the Project menu", "Exportar WAV (la mezcla). Exportar MIDI está en el menú Proyecto")).clicked() {
                         request_export_wav(ctx, shared, st, song);
                     }
                     if song.tracks.len() > 1 {
                         let any_ready = (0..song.tracks.len()).any(|i| !song.track_melody(i).is_empty() && !song.tracks[i].voice.is_empty());
-                        let busy_all = st.busy == Some("Singing voices");
+                        let busy_all = st.busy == Some(t!("Singing voices", "Cantando voces"));
                         if icon_button(ui, if busy_all { TopIcon::Busy } else { TopIcon::RenderAll }, true, st.busy.is_none() && any_ready)
-                            .on_hover_text("Render all voices and mix them in stereo")
+                            .on_hover_text(t!("Render all voices and mix them in stereo", "Renderizar todas las voces y mezclarlas en estéreo"))
                             .clicked()
                         {
                             let all: Vec<usize> = (0..song.tracks.len()).collect();
@@ -1758,13 +1776,13 @@ fn top_bar(
                         }
                     }
                     let can = st.busy.is_none() && !melody.is_empty() && lyrics.problems.is_empty() && !song.active().voice.is_empty();
-                    let busy_one = st.busy == Some("Singing");
-                    let tip = if song.tracks.len() > 1 { "Render active track" } else { "Render vocal: sing the lyrics over the melody" };
+                    let busy_one = st.busy == Some(t!("Singing", "Cantando"));
+                    let tip = if song.tracks.len() > 1 { t!("Render active track", "Renderizar la pista activa") } else { t!("Render vocal: sing the lyrics over the melody", "Renderizar voz: canta la letra sobre la melodía") };
                     if icon_button(ui, if busy_one { TopIcon::Busy } else { TopIcon::Render }, song.tracks.len() == 1, can).on_hover_text(tip).clicked() {
                         render_tracks(ctx, shared, st, song, &[song.active_track], true);
                     }
                     ui.add_space(8.0);
-                    if connect_agents_button(ui, compact).on_hover_text("Connect Claude, Codex, Antigravity, or other agents via MCP").clicked() {
+                    if connect_agents_button(ui, compact).on_hover_text(t!("Connect Claude, Codex, Antigravity, or other agents via MCP", "Conectar Claude, Codex, Antigravity u otros agentes vía MCP")).clicked() {
                         st.show_agents = !st.show_agents;
                     }
                     ui.add_space(6.0);
@@ -1788,9 +1806,9 @@ fn status_bar(ctx: &egui::Context, shared: &Shared, st: &Ui, song: &SongState) {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let sr = shared.sample_rate.load(Ordering::Relaxed);
                     ui.label(egui::RichText::new(format!("{:.1} kHz", sr / 1000.0)).size(11.5).color(t::TEXT_FAINT));
-                    let mode = if STANDALONE.load(Ordering::Relaxed) { "Standalone" } else { "Plugin · follows DAW transport" };
+                    let mode = if STANDALONE.load(Ordering::Relaxed) { "Standalone" } else { t!("Plugin · follows DAW transport", "Plugin · sigue el transporte del DAW") };
                     ui.label(egui::RichText::new(mode).size(11.5).color(t::TEXT_FAINT));
-                    let (dot, txt) = if st.connected { (t::OK, "Engine") } else { (t::DANGER, "Engine offline") };
+                    let (dot, txt) = if st.connected { (t::OK, t!("Engine", "Motor")) } else { (t::DANGER, t!("Engine offline", "Motor desconectado")) };
                     ui.label(egui::RichText::new(txt).size(11.5).color(t::TEXT_DIM));
                     let (r, _) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
                     ui.painter().circle_filled(r.center(), 4.0, dot);
@@ -1804,14 +1822,15 @@ fn status_bar(ctx: &egui::Context, shared: &Shared, st: &Ui, song: &SongState) {
 struct Singer {
     bank: &'static str,
     name: &'static str,
-    tagline: &'static str,
+    /// (English, Spanish).
+    tagline: (&'static str, &'static str),
     portrait: &'static [u8],
 }
 
 const SINGERS: &[Singer] = &[
-    Singer { bank: "chiaki", name: "Chiaki", tagline: "Dark · warm", portrait: include_bytes!("../assets/singers/chiaki.rgba") },
-    Singer { bank: "hanami", name: "Hanami", tagline: "Sweet · pop · non-commercial", portrait: include_bytes!("../assets/singers/hanami.rgba") },
-    Singer { bank: "nishiren", name: "Nishiren", tagline: "Powerful · rock", portrait: include_bytes!("../assets/singers/nishiren.rgba") },
+    Singer { bank: "chiaki", name: "Chiaki", tagline: ("Dark · warm", "Oscura · cálida"), portrait: include_bytes!("../assets/singers/chiaki.rgba") },
+    Singer { bank: "hanami", name: "Hanami", tagline: ("Sweet · pop · non-commercial", "Dulce · pop · no comercial"), portrait: include_bytes!("../assets/singers/hanami.rgba") },
+    Singer { bank: "nishiren", name: "Nishiren", tagline: ("Powerful · rock", "Potente · rock"), portrait: include_bytes!("../assets/singers/nishiren.rgba") },
 ];
 const PORTRAIT_PX: usize = 192;
 
@@ -1840,7 +1859,7 @@ fn portrait(ctx: &egui::Context, st: &mut Ui, s: &Singer) -> egui::TextureHandle
 fn singer_picker(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut Ui, song: &mut SongState) {
     if st.voices.is_empty() {
         t::card(ui, |ui| {
-            ui.label(egui::RichText::new("No voices: connect the engine (below)").color(t::TEXT_DIM));
+            ui.label(egui::RichText::new(t!("No voices: connect the engine (below)", "Sin voces: conecta el motor (abajo)")).color(t::TEXT_DIM));
         });
         return;
     }
@@ -1898,13 +1917,13 @@ fn singer_picker(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut Ui, song: &mut
                     FontId::proportional(13.5),
                     if selected { Color32::WHITE } else { t::TEXT },
                 );
-                let tag = info.map(|s| s.tagline.split(" · ").take(2).collect::<Vec<_>>().join(" · ")).unwrap_or_default();
+                let tag = info.map(|s| if crate::i18n::is_es() { s.tagline.1 } else { s.tagline.0 }.split(" · ").take(2).collect::<Vec<_>>().join(" · ")).unwrap_or_default();
                 p.text(Pos2::new(rect.center().x, img_rect.bottom() + 29.0), Align2::CENTER_CENTER, tag, FontId::proportional(10.0), t::TEXT_DIM);
                 if resp.hovered() {
                     ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
                 }
-                if let Some(s) = info.filter(|s| s.tagline.contains("non-commercial")) {
-                    resp.clone().on_hover_text(format!("{}: its vocoder is for non-commercial use only", s.name));
+                if let Some(s) = info.filter(|s| s.tagline.0.contains("non-commercial")) {
+                    resp.clone().on_hover_text(tf!("{}: its vocoder is for non-commercial use only", "{}: su vocoder es solo para uso no comercial", s.name));
                 }
                 if resp.clicked() && !selected {
                     // when switching singers, pick their first style
@@ -1919,7 +1938,7 @@ fn singer_picker(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut Ui, song: &mut
     let modes: Vec<(String, String)> =
         st.voices.iter().filter(|v| bank_of(&v.id) == cur_bank).map(|v| (v.id.clone(), mode_of(v))).collect();
     if modes.len() > 1 {
-        ui.label(egui::RichText::new("Style").size(11.0).color(t::TEXT_DIM));
+        ui.label(egui::RichText::new(t!("Style", "Estilo")).size(11.0).color(t::TEXT_DIM));
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
             for (id, mode) in &modes {
@@ -1959,14 +1978,14 @@ fn side_panel(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &mut Song
 
                 // --- Singer (for active track) ---
                 t::divider(ui);
-                if t::section_header(ui, "singer", t::Icon::Mic, "Singer", true, |ui| {
+                if t::section_header(ui, "singer", t::Icon::Mic, t!("Singer", "Cantante"), true, |ui| {
                     let lang = song.active().language.clone();
-                    if t::chip(ui, lang == "es", "ES").on_hover_text("Sing in Spanish (es/*)").clicked() && lang != "es" {
+                    if t::chip(ui, lang == "es", "ES").on_hover_text(t!("Sing in Spanish (es/*)", "Cantar en español (es/*)")).clicked() && lang != "es" {
                         song.active_mut().language = "es".into();
                         st.rerender = true;
                         st.dirty = true;
                     }
-                    if t::chip(ui, lang == "en", "EN").on_hover_text("Sing in English (en/*)").clicked() && lang != "en" {
+                    if t::chip(ui, lang == "en", "EN").on_hover_text(t!("Sing in English (en/*)", "Cantar en inglés (en/*)")).clicked() && lang != "en" {
                         song.active_mut().language = "en".into();
                         st.rerender = true;
                         st.dirty = true;
@@ -1996,21 +2015,21 @@ fn side_panel(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &mut Song
 
                 // --- MIDI ---
                 t::divider(ui);
-                if t::section_header(ui, "midi", t::Icon::Piano, "Melody (MIDI)", true, |_| {}) {
+                if t::section_header(ui, "midi", t::Icon::Piano, t!("Melody (MIDI)", "Melodía (MIDI)"), true, |_| {}) {
                 t::card(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.add(egui::TextEdit::singleline(&mut song.midi_path).desired_width(ui.available_width() - 122.0).hint_text("/path/to/song.mid"));
-                        if ui.button("Browse…").on_hover_text("Choose a .mid file").clicked() {
+                        ui.add(egui::TextEdit::singleline(&mut song.midi_path).desired_width(ui.available_width() - 122.0).hint_text(t!("/path/to/song.mid", "/ruta/al/tema.mid")));
+                        if ui.button(t!("Browse…", "Elegir…")).on_hover_text(t!("Choose a .mid file", "Buscar un archivo .mid")).clicked() {
                             spawn_import_midi_dialog(ctx, st);
                         }
-                        if ui.button("Load").clicked() {
+                        if ui.button(t!("Load", "Cargar")).clicked() {
                             load_midi(st, song);
                             st.dirty = true;
                         }
                     });
                     if let Some(m) = song.midi.clone() {
-                        let label = |i: usize| m.parts.get(i).map(|p| format!("{}. {} · {} notes", i + 1, p.label, p.notes.len())).unwrap_or_default();
-                        ui.label(egui::RichText::new("Lead voice").size(11.5).color(t::TEXT_DIM));
+                        let label = |i: usize| m.parts.get(i).map(|p| tf!("{}. {} · {} notes", "{}. {} · {} notas", i + 1, p.label, p.notes.len())).unwrap_or_default();
+                        ui.label(egui::RichText::new(t!("Lead voice", "Voz principal")).size(11.5).color(t::TEXT_DIM));
                         let prev_mel = song.melody_part;
                         egui::ComboBox::from_id_salt("melody").selected_text(label(song.melody_part)).width(ui.available_width()).show_ui(ui, |ui| {
                             for i in 0..m.parts.len() {
@@ -2021,28 +2040,28 @@ fn side_panel(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &mut Song
                             let part_idx = song.melody_part;
                             song.load_midi_part_into_active(part_idx);
                         }
-                        ui.label(egui::RichText::new("Chords").size(11.5).color(t::TEXT_DIM));
-                        let ch_text = song.chords_part.map(label).unwrap_or_else(|| "none".into());
+                        ui.label(egui::RichText::new(t!("Chords", "Acordes")).size(11.5).color(t::TEXT_DIM));
+                        let ch_text = song.chords_part.map(label).unwrap_or_else(|| t!("none", "ninguno").into());
                         egui::ComboBox::from_id_salt("chords").selected_text(ch_text).width(ui.available_width()).show_ui(ui, |ui| {
-                            ui.selectable_value(&mut song.chords_part, None, "none");
+                            ui.selectable_value(&mut song.chords_part, None, t!("none", "ninguno"));
                             for i in 0..m.parts.len() {
                                 if i != song.melody_part {
                                     ui.selectable_value(&mut song.chords_part, Some(i), label(i));
                                 }
                             }
                         });
-                        ui.checkbox(&mut song.close_gaps, "Legato: close gaps < 1/16");
-                        if (song.bpm - m.bpm).abs() > 0.005 && ui.small_button(format!("Reset to MIDI tempo ({:.1})", m.bpm)).clicked() {
+                        ui.checkbox(&mut song.close_gaps, t!("Legato: close gaps < 1/16", "Legato: cerrar huecos < 1/16"));
+                        if (song.bpm - m.bpm).abs() > 0.005 && ui.small_button(tf!("Reset to MIDI tempo ({:.1})", "Volver al tempo del MIDI ({:.1})", m.bpm)).clicked() {
                             song.bpm = m.bpm;
                         }
                         let host = shared.host_bpm.load(Ordering::Relaxed) as f64;
                         if !STANDALONE.load(Ordering::Relaxed) && host > 0.0 && (song.bpm - host).abs() > 0.005
-                            && ui.small_button(format!("Use DAW tempo ({host:.1})")).clicked()
+                            && ui.small_button(tf!("Use DAW tempo ({host:.1})", "Usar el tempo del DAW ({host:.1})")).clicked()
                         {
                             song.bpm = host;
                         }
                         if m.tempo_changes {
-                            ui.colored_label(Color32::from_rgb(250, 200, 90), "MIDI has tempo changes: using a single tempo");
+                            ui.colored_label(Color32::from_rgb(250, 200, 90), t!("MIDI has tempo changes: using a single tempo", "El MIDI cambia de tempo: se usa uno solo"));
                         }
                     }
                 });
@@ -2050,9 +2069,9 @@ fn side_panel(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &mut Song
 
                 // --- AI Lyrics ---
                 t::divider(ui);
-                if t::section_header(ui, "ai_lyrics", t::Icon::Sparkle, "AI Lyrics", true, |_| {}) {
+                if t::section_header(ui, "ai_lyrics", t::Icon::Sparkle, t!("AI Lyrics", "Letra con IA"), true, |_| {}) {
                 t::card(ui, |ui| {
-                    ui.label(egui::RichText::new("Style").size(11.5).color(t::TEXT_DIM));
+                    ui.label(egui::RichText::new(t!("Style", "Estilo")).size(11.5).color(t::TEXT_DIM));
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
                         for s in STYLES {
@@ -2061,12 +2080,12 @@ fn side_panel(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &mut Song
                             }
                         }
                     });
-                    ui.add(egui::TextEdit::singleline(&mut song.style).desired_width(f32::INFINITY).hint_text("or another style"));
-                    ui.label(egui::RichText::new("Theme").size(11.5).color(t::TEXT_DIM));
-                    ui.add(egui::TextEdit::singleline(&mut song.theme).desired_width(f32::INFINITY).hint_text("night drive, summer love…"));
+                    ui.add(egui::TextEdit::singleline(&mut song.style).desired_width(f32::INFINITY).hint_text(t!("or another style", "u otro estilo")));
+                    ui.label(egui::RichText::new(t!("Theme", "Tema")).size(11.5).color(t::TEXT_DIM));
+                    ui.add(egui::TextEdit::singleline(&mut song.theme).desired_width(f32::INFINITY).hint_text(t!("night drive, summer love…", "conducir de noche, amor de verano…")));
                     ui.add_space(4.0);
                     let can = st.busy.is_none() && !melody.is_empty() && !song.style.trim().is_empty() && !song.active().voice.is_empty();
-                    let label = if st.busy == Some("Writing lyrics") { "Writing…" } else { "Generate lyrics" };
+                    let label = if st.busy == Some(t!("Writing lyrics", "Escribiendo la letra")) { t!("Writing…", "Escribiendo…") } else { t!("Generate lyrics", "Generar letra") };
                     if ui.add_enabled(can, t::primary(label).min_size(Vec2::new(ui.available_width(), 36.0))).clicked() {
                         let track_id = song.active().id;
                         let req = LyricsRequest {
@@ -2079,10 +2098,10 @@ fn side_panel(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &mut Song
                         };
                         let url = song.engine_url.clone();
                         let mel = melody.to_vec();
-                        st.spawn(ctx, "Writing lyrics", move || Done::Lyrics(track_id, mel, client(&url).and_then(|c| c.lyrics(&req))));
+                        st.spawn(ctx, t!("Writing lyrics", "Escribiendo la letra"), move || Done::Lyrics(track_id, mel, client(&url).and_then(|c| c.lyrics(&req))));
                     }
                     ui.label(
-                        egui::RichText::new("Takes key, chords, and syllables per note into account. Double-click a note to edit its word; Tab moves to the next.")
+                        egui::RichText::new(t!("Takes key, chords, and syllables per note into account. Double-click a note to edit its word; Tab moves to the next.", "Tiene en cuenta tonalidad, acordes y sílabas por nota. Doble clic en una nota para cambiar su palabra; Tab pasa a la siguiente."))
                             .size(11.0)
                             .color(t::TEXT_FAINT),
                     );
@@ -2092,16 +2111,17 @@ fn side_panel(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &mut Song
                 // --- Full lyrics ---
                 t::divider(ui);
                 let n_problems = lyrics.problems.len();
-                let lyrics_open = t::section_header(ui, "full_text", t::Icon::Text, "Full lyrics", false, |ui| {
+                let lyrics_open = t::section_header(ui, "full_text", t::Icon::Text, t!("Full lyrics", "Letra completa"), false, |ui| {
                     if n_problems > 0 {
-                        ui.label(egui::RichText::new(format!("{n_problems} warning(s)")).size(11.0).color(t::DANGER));
+                        ui.label(egui::RichText::new(tf!("{n_problems} warning(s)", "{n_problems} aviso(s)")).size(11.0).color(t::DANGER));
                     }
                 });
                 if lyrics_open || n_problems > 0 {
                         let phrases = phrase_ranges(melody);
                         ui.label(
-                            egui::RichText::new(format!(
+                            egui::RichText::new(tf!(
                                 "One line per phrase ({}), one word per note, \"+\" extends the previous syllable.",
+                                "Una línea por frase ({}), una palabra por nota, \"+\" alarga la anterior.",
                                 phrases.iter().map(|r| r.len().to_string()).collect::<Vec<_>>().join(" · ")
                             ))
                             .size(11.0)
@@ -2114,10 +2134,10 @@ fn side_panel(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &mut Song
                                 .desired_rows(5)
                                 .desired_width(f32::INFINITY)
                                 .interactive(!singing)
-                                .hint_text("Paste or type lyrics"),
+                                .hint_text(t!("Paste or type lyrics", "Pega o escribe la letra")),
                         );
                         if singing {
-                            r.on_hover_text("Singing: lyrics can be edited once finished");
+                            r.on_hover_text(t!("Singing: lyrics can be edited once finished", "Cantando: la letra se puede editar al terminar"));
                         } else if r.changed() {
                             st.lyrics_typed_at = Some(Instant::now());
                             st.dirty = true;
@@ -2130,8 +2150,8 @@ fn side_panel(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &mut Song
                 // --- Engine ---
                 t::divider(ui);
                 let connected = st.connected;
-                let engine_open = t::section_header(ui, "engine", t::Icon::Power, "Engine", !connected, |ui| {
-                    let (txt, col) = if connected { ("connected", t::OK) } else { ("offline", t::DANGER) };
+                let engine_open = t::section_header(ui, "engine", t::Icon::Power, t!("Engine", "Motor"), !connected, |ui| {
+                    let (txt, col) = if connected { (t!("connected", "conectado"), t::OK) } else { (t!("offline", "sin conexión"), t::DANGER) };
                     ui.label(egui::RichText::new(txt).size(11.0).color(col));
                     let (d, _) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
                     ui.painter().circle_filled(d.center(), 3.5, col);
@@ -2139,7 +2159,7 @@ fn side_panel(ctx: &egui::Context, shared: &Shared, st: &mut Ui, song: &mut Song
                 if engine_open {
                     ui.horizontal(|ui| {
                         ui.add(egui::TextEdit::singleline(&mut song.engine_url).desired_width(ui.available_width() - 82.0));
-                        if ui.add_enabled(st.busy.is_none(), egui::Button::new("Connect")).clicked() {
+                        if ui.add_enabled(st.busy.is_none(), egui::Button::new(t!("Connect", "Conectar"))).clicked() {
                             fetch_voices(ctx, st, song);
                         }
                     });
@@ -2174,11 +2194,11 @@ fn piece_audio_edit(st: &mut Ui, song: &SongState, li: usize, lo: f64, hi: f64, 
 /// "Copy to another singer" menu: copies the entire `src` track (notes, lyrics, pitch,
 /// expression) into a new track with the chosen voice, and queues it to render immediately.
 fn copy_to_singer_menu(ui: &mut egui::Ui, st: &mut Ui, song: &mut SongState, src: usize) {
-    ui.label(egui::RichText::new("COPY TO ANOTHER SINGER").size(9.5).color(t::TEXT_FAINT).strong());
+    ui.label(egui::RichText::new(t!("COPY TO ANOTHER SINGER", "COPIAR A OTRA CANTANTE")).size(9.5).color(t::TEXT_FAINT).strong());
     let Some(tr) = song.tracks.get(src) else { return };
     let (cur, lang, name, empty) = (tr.voice.clone(), tr.language.clone(), tr.name.clone(), tr.notes.is_empty());
     if empty {
-        ui.label(egui::RichText::new("Track has no notes").size(11.5).color(t::TEXT_DIM));
+        ui.label(egui::RichText::new(t!("Track has no notes", "La pista no tiene notas")).size(11.5).color(t::TEXT_DIM));
         return;
     }
     let cur_modes = st.voices.iter().find(|v| v.id == cur).map(|v| v.modes.clone());
@@ -2188,7 +2208,7 @@ fn copy_to_singer_menu(ui: &mut egui::Ui, st: &mut Ui, song: &mut SongState, src
             continue;
         }
         let speaks = v.language == lang || v.languages.contains(&lang);
-        let tip = if speaks { format!("Same melody and lyrics sung by {}", v.name) } else { format!("{} does not sing in \"{lang}\": will sing in \"{}\"", v.name, v.language) };
+        let tip = if speaks { tf!("Same melody and lyrics sung by {}", "La misma melodía y letra cantadas por {}", v.name) } else { tf!("{} does not sing in \"{lang}\": will sing in \"{}\"", "{} no canta en «{lang}»: cantará en «{}»", v.name, v.language) };
         if ui.button(egui::RichText::new(&v.name).size(12.0)).on_hover_text(tip).clicked() {
             let singer = SINGERS.iter().find(|s| s.bank == bank_of(&v.id)).map(|s| s.name.to_string()).unwrap_or_else(|| v.name.clone());
             let base = name.split(" · ").next().unwrap_or(&name).to_string();
@@ -2225,17 +2245,17 @@ fn paint_copy_icon(ui: &egui::Ui, r: Rect, col: Color32) {
 }
 
 fn tracks_section(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut Ui, song: &mut SongState) {
-    let title = format!("Vocal tracks · {}", song.tracks.len());
+    let title = tf!("Vocal tracks · {}", "Pistas vocales · {}", song.tracks.len());
     let open = t::section_header(ui, "tracks", t::Icon::Tracks, &title, true, |ui| {
         {
-            if ui.add(t::ghost("+ Voice")).on_hover_text("Add a new parallel vocal track (duet / counterpoint)").clicked() {
+            if ui.add(t::ghost(t!("+ Voice", "+ Voz"))).on_hover_text(t!("Add a new parallel vocal track (duet / counterpoint)", "Añadir una pista vocal nueva en paralelo (dueto / contrapunto)")).clicked() {
                 let n = song.tracks.len() + 1;
                 let default_voice = st
                     .voices
                     .get((n - 1) % st.voices.len().max(1))
                     .map(|v| v.id.clone())
                     .unwrap_or_else(|| song.active().voice.clone());
-                song.add_track(format!("Voice {n}"), default_voice);
+                song.add_track(tf!("Voice {n}", "Voz {n}"), default_voice);
                 st.view.selected = None;
                 st.view.editing = None;
             }
@@ -2306,10 +2326,10 @@ fn tracks_section(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut Ui, song: &mu
                         }
 
                         ui.label(egui::RichText::new(format!("{n_notes}")).size(10.5).color(t::TEXT_FAINT))
-                            .on_hover_text("notes in track");
+                            .on_hover_text(t!("notes in track", "notas en la pista"));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             ui.spacing_mut().item_spacing.x = 3.0;
-                            if n_tracks > 1 && ui.small_button("×").on_hover_text("Delete track").clicked() {
+                            if n_tracks > 1 && ui.small_button("×").on_hover_text(t!("Delete track", "Eliminar pista")).clicked() {
                                 to_remove = Some(i);
                             }
                             let copy = ui.menu_button(egui::RichText::new("    ").size(10.5), |ui| {
@@ -2317,7 +2337,7 @@ fn tracks_section(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut Ui, song: &mu
                                 copy_to_singer_menu(ui, st, song, i);
                             });
                             paint_copy_icon(ui, copy.response.rect, t::TEXT_DIM);
-                            copy.response.on_hover_text("Copy to another singer: same melody and lyrics with another model");
+                            copy.response.on_hover_text(t!("Copy to another singer: same melody and lyrics with another model", "Copiar a otra cantante: la misma melodía y letra con otro modelo"));
                             let tr_mut = &mut song.tracks[i];
                             let s_btn = egui::Button::new(egui::RichText::new("S").size(10.5).strong().color(if tr_mut.solo { Color32::BLACK } else { t::TEXT_DIM }))
                                 .fill(if tr_mut.solo { Color32::from_rgb(0xfb, 0xbf, 0x24) } else { t::BG })
@@ -2329,7 +2349,7 @@ fn tracks_section(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut Ui, song: &mu
                             let m_btn = egui::Button::new(egui::RichText::new("M").size(10.5).strong().color(if tr_mut.muted { Color32::WHITE } else { t::TEXT_DIM }))
                                 .fill(if tr_mut.muted { t::DANGER } else { t::BG })
                                 .min_size(Vec2::new(20.0, 20.0));
-                            if ui.add(m_btn).on_hover_text("Mute").clicked() {
+                            if ui.add(m_btn).on_hover_text(t!("Mute", "Silenciar (Mute)")).clicked() {
                                 tr_mut.muted = !tr_mut.muted;
                                 st.mix_dirty = true;
                             }
@@ -2379,56 +2399,56 @@ fn tracks_section(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut Ui, song: &mu
         // Quick buttons for harmonies, vocal chords, and stereo choir
         let has_notes = !song.active().notes.is_empty();
         ui.add_space(4.0);
-        ui.label(egui::RichText::new("Duplicate harmony / choir").size(10.5).color(t::TEXT_FAINT));
+        ui.label(egui::RichText::new(t!("Duplicate harmony / choir", "Duplicar armonía / coro")).size(10.5).color(t::TEXT_FAINT));
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
             let src = song.active_track;
             ui.add_enabled_ui(has_notes, |ui| {
-                ui.menu_button(egui::RichText::new("Other singer…").size(11.5).color(t::ACCENT_HI), |ui| {
+                ui.menu_button(egui::RichText::new(t!("Other singer…", "Otra cantante…")).size(11.5).color(t::ACCENT_HI), |ui| {
                     ui.set_min_width(200.0);
                     copy_to_singer_menu(ui, st, song, src);
                 })
                 .response
-                .on_hover_text("Copy this track so another singer sings the same melody and lyrics");
+                .on_hover_text(t!("Copy this track so another singer sings the same melody and lyrics", "Copia esta pista para que otra cantante cante la misma melodía y letra"));
             });
-            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new("+3rd").size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text("Add major third (+4 semitones)").clicked() {
-                song.duplicate_track_transposed(src, 4, "Harmony +3rd", 0.35, 0.08);
+            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(t!("+3rd", "+3ª")).size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(t!("Add major third (+4 semitones)", "Añade tercera mayor (+4 semitonos)")).clicked() {
+                song.duplicate_track_transposed(src, 4, t!("Harmony +3rd", "Armonía +3ª"), 0.35, 0.08);
             }
-            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new("+m3").size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text("Add minor third (+3 semitones)").clicked() {
-                song.duplicate_track_transposed(src, 3, "Harmony +m3", 0.35, 0.08);
+            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(t!("+m3", "+3ªm")).size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(t!("Add minor third (+3 semitones)", "Añade tercera menor (+3 semitonos)")).clicked() {
+                song.duplicate_track_transposed(src, 3, t!("Harmony +m3", "Armonía +3ªm"), 0.35, 0.08);
             }
-            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new("+5th").size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text("Add perfect fifth (+7 semitones)").clicked() {
-                song.duplicate_track_transposed(src, 7, "Harmony +5th", -0.35, -0.08);
+            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(t!("+5th", "+5ª")).size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(t!("Add perfect fifth (+7 semitones)", "Añade quinta justa (+7 semitonos)")).clicked() {
+                song.duplicate_track_transposed(src, 7, t!("Harmony +5th", "Armonía +5ª"), -0.35, -0.08);
             }
-            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new("+8va").size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text("Add octave above (+12 semitones)").clicked() {
-                song.duplicate_track_transposed(src, 12, "Octave +8va", 0.0, -0.15);
+            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(t!("+8va", "+8ª")).size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(t!("Add octave above (+12 semitones)", "Añade octava arriba (+12 semitonos)")).clicked() {
+                song.duplicate_track_transposed(src, 12, t!("Octave +8va", "Octava +8ª"), 0.0, -0.15);
             }
-            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new("+Choir L/R").size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text("Add stereo double choir (L/R) with subtle timbre variation").clicked() {
-                let l = song.duplicate_track_transposed(src, 0, "Choir L", -0.65, -0.12);
+            if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(t!("+Choir L/R", "+Coro L/R")).size(11.5).color(t::TEXT)).fill(Color32::TRANSPARENT).stroke(Stroke::new(1.0, t::BORDER)).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(t!("Add stereo double choir (L/R) with subtle timbre variation", "Añade doble coro estéreo (L/R) con ligera variación de timbre")).clicked() {
+                let l = song.duplicate_track_transposed(src, 0, t!("Choir L", "Coro L"), -0.65, -0.12);
                 song.tracks[l].expression.breathiness = (song.tracks[l].expression.breathiness + 4.0).clamp(-24.0, 24.0);
-                let r = song.duplicate_track_transposed(src, 0, "Choir R", 0.65, 0.12);
+                let r = song.duplicate_track_transposed(src, 0, t!("Choir R", "Coro R"), 0.65, 0.12);
                 song.tracks[r].expression.breathiness = (song.tracks[r].expression.breathiness + 4.0).clamp(-24.0, 24.0);
             }
         });
         ui.add_space(2.0);
-        ui.label(egui::RichText::new("In-key harmony (follows scale)").size(10.5).color(t::TEXT_FAINT));
+        ui.label(egui::RichText::new(t!("In-key harmony (follows scale)", "Armonía en tono (sigue la escala)")).size(10.5).color(t::TEXT_FAINT));
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
             let src = song.active_track;
             let from = if st.chorus_only { Some(st.view_cursor_s) } else { None };
             for (label, steps, pan, gd, tip) in [
-                ("+3rd", 2, 0.4f32, 0.05f32, "Third above, diatonic to the scale"),
-                ("+5th", 4, -0.4, -0.05, "Fifth above, diatonic to the scale"),
-                ("−3rd", -2, -0.25, 0.15, "Third below, diatonic to the scale"),
-                ("−8va", -7, 0.0, 0.25, "Octave below (low reinforcement)"),
+                (t!("+3rd", "+3ª"), 2, 0.4f32, 0.05f32, t!("Third above, diatonic to the scale", "Tercera por encima, dentro de la escala")),
+                (t!("+5th", "+5ª"), 4, -0.4, -0.05, t!("Fifth above, diatonic to the scale", "Quinta por encima, dentro de la escala")),
+                (t!("−3rd", "−3ª"), -2, -0.25, 0.15, t!("Third below, diatonic to the scale", "Tercera por debajo, dentro de la escala")),
+                (t!("−8va", "−8ª"), -7, 0.0, 0.25, t!("Octave below (low reinforcement)", "Octava por debajo (refuerzo grave)")),
             ] {
                 if ui.add_enabled(has_notes, egui::Button::new(egui::RichText::new(label).size(11.5).color(t::ACCENT_HI)).fill(t::ACCENT.gamma_multiply(0.12)).stroke(Stroke::new(1.0, t::ACCENT.gamma_multiply(0.5))).corner_radius(CornerRadius::same(12)).min_size(Vec2::new(0.0, 24.0))).on_hover_text(tip).clicked() {
-                    song.duplicate_track_diatonic(src, steps, from, format!("Harmony {label}"), pan, gd);
+                    song.duplicate_track_diatonic(src, steps, from, tf!("Harmony {label}", "Armonía {label}"), pan, gd);
                     st.mix_dirty = true;
                 }
             }
         });
-        ui.checkbox(&mut st.chorus_only, egui::RichText::new("From playhead only (e.g. chorus)").size(11.0).color(t::TEXT_DIM));
+        ui.checkbox(&mut st.chorus_only, egui::RichText::new(t!("From playhead only (e.g. chorus)", "Solo desde el cursor (p. ej. el estribillo)")).size(11.0).color(t::TEXT_DIM));
     });
 }
 
@@ -2511,7 +2531,7 @@ fn timbre_slider(
         p.circle_stroke(Pos2::new(x_val, rect.center().y), r + 1.5, Stroke::new(1.5, accent.gamma_multiply(0.7)));
     }
 
-    resp.on_hover_text(format!("{hint}\n(Double-click to reset)"));
+    resp.on_hover_text(tf!("{hint}\n(Double-click to reset)", "{hint}\n(Doble clic para restablecer)"));
 }
 
 fn is_timbre_default(e: &Expression) -> bool {
@@ -2533,8 +2553,8 @@ fn reset_timbre(e: &mut Expression) {
 
 /// Returns `true` if a finish option changed (requires re-rendering).
 fn timbre_section(ctx: &egui::Context, ui: &mut egui::Ui, expr: &mut Expression, rvc_models: &[String]) -> bool {
-    let open = t::section_header(ui, "timbre", t::Icon::Sliders, "Timbre & expression", true, |ui| {
-        if !is_timbre_default(expr) && ui.add(t::ghost("Reset")).clicked() {
+    let open = t::section_header(ui, "timbre", t::Icon::Sliders, t!("Timbre & expression", "Timbre y expresión"), true, |ui| {
+        if !is_timbre_default(expr) && ui.add(t::ghost(t!("Reset", "Restablecer"))).clicked() {
             reset_timbre(expr);
         }
     });
@@ -2546,31 +2566,31 @@ fn timbre_section(ctx: &egui::Context, ui: &mut egui::Ui, expr: &mut Expression,
         // Quick vocal character presets
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(5.0, 5.0);
-            if t::chip(ui, is_timbre_default(expr), "Neutral").clicked() {
+            if t::chip(ui, is_timbre_default(expr), t!("Neutral", "Neutro")).clicked() {
                 reset_timbre(expr);
             }
             let airy = expr.breathiness > 6.0 && expr.tension < -1.0;
-            if t::chip(ui, airy, "Airy").clicked() {
+            if t::chip(ui, airy, t!("Airy", "Aireado")).clicked() {
                 reset_timbre(expr);
                 expr.breathiness = 10.0;
                 expr.tension = -2.5;
                 expr.gender = -0.10;
             }
             let power = expr.tension > 3.0 && expr.energy > 3.0;
-            if t::chip(ui, power, "Power").clicked() {
+            if t::chip(ui, power, t!("Power", "Potente")).clicked() {
                 reset_timbre(expr);
                 expr.tension = 4.5;
                 expr.energy = 6.0;
                 expr.breathiness = -6.0;
             }
             let deep = expr.gender > 0.25 && expr.tension <= 2.5;
-            if t::chip(ui, deep, "Deep").clicked() {
+            if t::chip(ui, deep, t!("Deep", "Grave")).clicked() {
                 reset_timbre(expr);
                 expr.gender = 0.35;
                 expr.tension = 1.5;
             }
             let bright = expr.gender < -0.25;
-            if t::chip(ui, bright, "Bright").clicked() {
+            if t::chip(ui, bright, t!("Bright", "Agudo")).clicked() {
                 reset_timbre(expr);
                 expr.gender = -0.35;
                 expr.breathiness = 4.0;
@@ -2578,41 +2598,41 @@ fn timbre_section(ctx: &egui::Context, ui: &mut egui::Ui, expr: &mut Expression,
         });
         ui.add_space(4.0);
 
-        timbre_slider(ctx, ui, "Gender", &mut expr.gender, -1.0, 1.0, 0.0, "", t::ACCENT, "Shifts formants: negative is brighter, positive is deeper.");
-        timbre_slider(ctx, ui, "Tension", &mut expr.tension, -10.0, 10.0, 0.0, "", t::ACCENT, "Blends from soft/relaxed to tense/powerful.");
-        timbre_slider(ctx, ui, "Breathiness", &mut expr.breathiness, -24.0, 24.0, 0.0, " dB", t::TEAL, "Amount of air/breath in the voice.");
-        timbre_slider(ctx, ui, "Expressiveness", &mut expr.expr, 0.0, 2.0, 1.0, "x", t::TEAL, "Strength of pitch inflections.");
+        timbre_slider(ctx, ui, t!("Gender", "Género"), &mut expr.gender, -1.0, 1.0, 0.0, "", t::ACCENT, t!("Shifts formants: negative is brighter, positive is deeper.", "Desplaza los formantes: negativo más agudo, positivo más grave."));
+        timbre_slider(ctx, ui, t!("Tension", "Tensión"), &mut expr.tension, -10.0, 10.0, 0.0, "", t::ACCENT, t!("Blends from soft/relaxed to tense/powerful.", "Cambia de voz suave/relajada a tensa/potente."));
+        timbre_slider(ctx, ui, t!("Breathiness", "Aire"), &mut expr.breathiness, -24.0, 24.0, 0.0, " dB", t::TEAL, t!("Amount of air/breath in the voice.", "Cantidad de aire/respiración en la voz."));
+        timbre_slider(ctx, ui, t!("Expressiveness", "Expresividad"), &mut expr.expr, 0.0, 2.0, 1.0, "x", t::TEAL, t!("Strength of pitch inflections.", "Intensidad de las inflexiones de pitch."));
 
-        egui::CollapsingHeader::new(egui::RichText::new("Advanced").size(11.0).color(t::TEXT_DIM))
+        egui::CollapsingHeader::new(egui::RichText::new(t!("Advanced", "Avanzado")).size(11.0).color(t::TEXT_DIM))
             .id_salt("timbre_adv")
             .default_open(false)
             .show(ui, |ui| {
-                timbre_slider(ctx, ui, "Energy", &mut expr.energy, -24.0, 24.0, 0.0, " dB", t::ACCENT_HI, "Vocal energy offset.");
-                timbre_slider(ctx, ui, "Voicing", &mut expr.voicing, -24.0, 24.0, 0.0, " dB", t::ACCENT_HI, "Balance between harmonic and noise components.");
-                timbre_slider(ctx, ui, "Velocity", &mut expr.velocity, 0.5, 2.0, 1.0, "x", t::TEAL, "Consonant articulation speed.");
+                timbre_slider(ctx, ui, t!("Energy", "Energía"), &mut expr.energy, -24.0, 24.0, 0.0, " dB", t::ACCENT_HI, t!("Vocal energy offset.", "Offset de energía vocal."));
+                timbre_slider(ctx, ui, t!("Voicing", "Sonoridad"), &mut expr.voicing, -24.0, 24.0, 0.0, " dB", t::ACCENT_HI, t!("Balance between harmonic and noise components.", "Balance entre componente armónico y ruido."));
+                timbre_slider(ctx, ui, t!("Velocity", "Velocidad"), &mut expr.velocity, 0.5, 2.0, 1.0, "x", t::TEAL, t!("Consonant articulation speed.", "Velocidad de articulación de consonantes."));
             });
 
         // Engine finish: breaths, humanization, and polish (per track).
         ui.add_space(6.0);
-        ui.label(egui::RichText::new("FINISH").size(9.5).color(t::TEXT_FAINT).strong());
+        ui.label(egui::RichText::new(t!("FINISH", "ACABADO")).size(9.5).color(t::TEXT_FAINT).strong());
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(5.0, 5.0);
-            if t::chip(ui, expr.breaths, "Breaths")
-                .on_hover_text("Automatic breath (120–180 ms) before each phrase after a pause")
+            if t::chip(ui, expr.breaths, t!("Breaths", "Respiraciones"))
+                .on_hover_text(t!("Automatic breath (120–180 ms) before each phrase after a pause", "Respiración automática (120–180 ms) antes de cada frase tras una pausa"))
                 .clicked()
             {
                 expr.breaths = !expr.breaths;
                 finish_changed = true;
             }
-            if t::chip(ui, expr.humanize, "Humanize")
-                .on_hover_text("Micro-vibrato on sustained notes, scooped attacks, and phrase-end energy taper")
+            if t::chip(ui, expr.humanize, t!("Humanize", "Humanizar"))
+                .on_hover_text(t!("Micro-vibrato on sustained notes, scooped attacks, and phrase-end energy taper", "Micro-vibrato en notas largas, entrada con scoop y caída de energía al final de frase"))
                 .clicked()
             {
                 expr.humanize = !expr.humanize;
                 finish_changed = true;
             }
-            if t::chip(ui, expr.polish, "Polish")
-                .on_hover_text("85 Hz high-pass, smooths 5–7 kHz harshness, light compression, and subtle room")
+            if t::chip(ui, expr.polish, t!("Polish", "Pulido"))
+                .on_hover_text(t!("85 Hz high-pass, smooths 5–7 kHz harshness, light compression, and subtle room", "Filtro de graves a 85 Hz, suaviza la estridencia de 5–7 kHz, compresión ligera y una sala mínima"))
                 .clicked()
             {
                 expr.polish = !expr.polish;
@@ -2623,28 +2643,28 @@ fn timbre_section(ctx: &egui::Context, ui: &mut egui::Ui, expr: &mut Expression,
         // RVC timbre (optional): converts the DiffSinger vocal to the timbre of an RVC v2 model.
         if !rvc_models.is_empty() || expr.rvc_model.is_some() {
             ui.add_space(6.0);
-            ui.label(egui::RichText::new("RVC TIMBRE").size(9.5).color(t::TEXT_FAINT).strong());
+            ui.label(egui::RichText::new(t!("RVC TIMBRE", "TIMBRE RVC")).size(9.5).color(t::TEXT_FAINT).strong());
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(5.0, 5.0);
-                if t::chip(ui, expr.rvc_model.is_none(), "None").on_hover_text("DiffSinger only").clicked() && expr.rvc_model.is_some() {
+                if t::chip(ui, expr.rvc_model.is_none(), t!("None", "Ninguno")).on_hover_text(t!("DiffSinger only", "Solo DiffSinger")).clicked() && expr.rvc_model.is_some() {
                     expr.rvc_model = None;
                     finish_changed = true;
                 }
                 for m in rvc_models {
                     let sel = expr.rvc_model.as_deref() == Some(m.as_str());
-                    if t::chip(ui, sel, m).on_hover_text("Run the vocal through this RVC v2 model after DiffSinger").clicked() && !sel {
+                    if t::chip(ui, sel, m).on_hover_text(t!("Run the vocal through this RVC v2 model after DiffSinger", "Pasar la voz por este modelo RVC v2 después de DiffSinger")).clicked() && !sel {
                         expr.rvc_model = Some(m.clone());
                         finish_changed = true;
                     }
                 }
                 if let Some(m) = &expr.rvc_model {
                     if !rvc_models.contains(m) {
-                        ui.label(egui::RichText::new(format!("\"{m}\" is not on the engine")).size(11.0).color(t::DANGER));
+                        ui.label(egui::RichText::new(tf!("\"{m}\" is not on the engine", "«{m}» no está en el motor")).size(11.0).color(t::DANGER));
                     }
                 }
             });
             if expr.rvc_model.is_some() {
-                timbre_slider(ctx, ui, "RVC Pitch", &mut expr.rvc_pitch_shift, -12.0, 12.0, 0.0, " st", t::TEAL, "Transposes the pitch sent to RVC (semitones), e.g. +12 for a higher voice model. Applied on render.");
+                timbre_slider(ctx, ui, t!("RVC Pitch", "Tono RVC"), &mut expr.rvc_pitch_shift, -12.0, 12.0, 0.0, " st", t::TEAL, t!("Transposes the pitch sent to RVC (semitones), e.g. +12 for a higher voice model. Applied on render.", "Transpone el pitch que recibe RVC (semitonos), p. ej. +12 para un modelo de voz aguda. Se aplica al renderizar."));
                 expr.rvc_pitch_shift = expr.rvc_pitch_shift.round();
             }
         }
@@ -2674,8 +2694,8 @@ fn style_mixer_section(
     let total: f32 = modes.iter().map(|m| mix.get(m).copied().unwrap_or(0.0).max(0.0)).sum();
     let active = total > 1e-4;
 
-    let open = t::section_header(ui, "style_mix", t::Icon::Blend, "Style mix", false, |ui| {
-        if active && ui.add(t::ghost("Clear")).clicked() {
+    let open = t::section_header(ui, "style_mix", t::Icon::Blend, t!("Style mix", "Mezcla de estilos"), false, |ui| {
+        if active && ui.add(t::ghost(t!("Clear", "Limpiar"))).clicked() {
             mix.clear();
         }
     });
@@ -2702,7 +2722,7 @@ fn style_mixer_section(
         }
         if !active {
             ui.label(
-                egui::RichText::new("Drag two or more styles to blend voicebank timbres.")
+                egui::RichText::new(t!("Drag two or more styles to blend voicebank timbres.", "Arrastra dos o más estilos para mezclar timbres del banco."))
                     .size(11.0)
                     .color(t::TEXT_FAINT),
             );
@@ -2900,7 +2920,7 @@ fn volume_control(ui: &mut egui::Ui, params: &VsParams, setter: &ParamSetter, co
         ));
     }
     let (r, resp) = ui.allocate_exact_size(Vec2::new(if compact { 84.0 } else { 110.0 }, 22.0), Sense::click_and_drag());
-    let resp = if compact { resp.on_hover_text(format!("Volume {:+.1} dB · double-click: 0 dB", db)) } else { resp };
+    let resp = if compact { resp.on_hover_text(tf!("Volume {:+.1} dB · double-click: 0 dB", "Volumen {:+.1} dB · doble clic: 0 dB", db)) } else { resp };
     let rail = Rect::from_center_size(r.center(), Vec2::new(r.width() - 12.0, 4.0));
     let norm = param.unmodulated_normalized_value();
     if resp.drag_started() {
@@ -2933,7 +2953,7 @@ fn volume_control(ui: &mut egui::Ui, params: &VsParams, setter: &ParamSetter, co
     if hov {
         ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
     }
-    resp.on_hover_text("Output volume · double-click: 0 dB");
+    resp.on_hover_text(t!("Output volume · double-click: 0 dB", "Volumen de salida · doble clic: 0 dB"));
     speaker_icon(ui);
 }
 
@@ -3023,7 +3043,7 @@ fn connect_agents_button(ui: &mut egui::Ui, compact: bool) -> egui::Response {
         p.text(
         Pos2::new(rect.left() + 43.0, rect.center().y),
         egui::Align2::LEFT_CENTER,
-        "MCP Agents",
+        t!("MCP Agents", "Agentes MCP"),
         FontId::proportional(12.0),
         if hov { Color32::WHITE } else { t::TEXT },
         );
@@ -3048,7 +3068,7 @@ fn is_mcp_cli_installed() -> bool {
 }
 
 fn install_mcp_cli() -> anyhow::Result<PathBuf> {
-    let dest = mcp_cli_install_path().ok_or_else(|| anyhow::anyhow!("HOME is not set"))?;
+    let dest = mcp_cli_install_path().ok_or_else(|| anyhow::anyhow!(t!("HOME is not set", "HOME no definido")))?;
     if let Some(parent) = dest.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -3064,7 +3084,7 @@ fn install_mcp_cli() -> anyhow::Result<PathBuf> {
     let src = candidates
         .into_iter()
         .find(|p| p.exists())
-        .ok_or_else(|| anyhow::anyhow!("vocalsynth-mcp binary not found"))?;
+        .ok_or_else(|| anyhow::anyhow!(t!("vocalsynth-mcp binary not found", "No se encontró el binario vocalsynth-mcp")))?;
     let _ = std::fs::remove_file(&dest);
     #[cfg(unix)]
     std::os::unix::fs::symlink(&src, &dest)?;
@@ -3159,7 +3179,7 @@ fn install_prompt_card(ui: &mut egui::Ui, ctx: &egui::Context, st: &mut Ui, tag:
     p.text(
         btn_rect.center(),
         egui::Align2::CENTER_CENTER,
-        if copied { "Copied" } else { "Copy prompt" },
+        if copied { t!("Copied", "Copiado") } else { t!("Copy prompt", "Copiar prompt") },
         FontId::proportional(11.5),
         Color32::WHITE,
     );
@@ -3172,7 +3192,7 @@ fn install_prompt_card(ui: &mut egui::Ui, ctx: &egui::Context, st: &mut Ui, tag:
     if hov {
         ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
     }
-    if resp.on_hover_text("Copies the full prompt with real paths on this machine to paste into your agent").clicked() {
+    if resp.on_hover_text(t!("Copies the full prompt with real paths on this machine to paste into your agent", "Copia el prompt completo con las rutas reales de esta máquina para pegarlo en tu agente")).clicked() {
         copy_with_feedback(ctx, st, tag, prompt);
     }
 }
@@ -3184,7 +3204,7 @@ fn is_recently_copied(st: &Ui, tag: &'static str) -> bool {
 fn copy_with_feedback(ctx: &egui::Context, st: &mut Ui, tag: &'static str, text: &str) {
     ctx.copy_text(text.to_string());
     st.copied_tag = Some((tag, Instant::now()));
-    st.ok("Copied to clipboard");
+    st.ok(t!("Copied to clipboard", "Copiado al portapapeles"));
 }
 
 /// Copy icon (two sheets) or, when just copied, a checkmark.
@@ -3239,7 +3259,7 @@ fn code_field(ui: &mut egui::Ui, ctx: &egui::Context, st: &mut Ui, tag: &'static
     if hov {
         ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
     }
-    if resp.on_hover_text(if copied { "Copied" } else { "Click to copy" }).clicked() {
+    if resp.on_hover_text(if copied { t!("Copied", "Copiado") } else { t!("Click to copy", "Clic para copiar") }).clicked() {
         copy_with_feedback(ctx, st, tag, text);
     }
 }
@@ -3278,7 +3298,7 @@ fn prompt_row(ui: &mut egui::Ui, ctx: &egui::Context, st: &mut Ui, tag: &'static
     if hov {
         ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
     }
-    if resp.on_hover_text(if copied { "Copied" } else { "Click to copy prompt" }).clicked() {
+    if resp.on_hover_text(if copied { t!("Copied", "Copiado") } else { t!("Click to copy prompt", "Clic para copiar el prompt") }).clicked() {
         copy_with_feedback(ctx, st, tag, prompt);
     }
 }
@@ -3343,7 +3363,7 @@ fn agents_modal(ctx: &egui::Context, st: &mut Ui, bridge: &Bridge) {
     let installed = is_mcp_cli_installed();
     let json = "{\n  \"mcpServers\": {\n    \"vocalsynth\": { \"command\": \"vocalsynth-mcp\" }\n  }\n}";
 
-    egui::Window::new("MCP Bridge · VocalSynth")
+    egui::Window::new(t!("MCP Bridge · VocalSynth", "Puente MCP · VocalSynth"))
         .title_bar(false)
         .collapsible(false)
         .resizable(false)
@@ -3366,19 +3386,19 @@ fn agents_modal(ctx: &egui::Context, st: &mut Ui, bridge: &Bridge) {
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 3.0;
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new("Connect to Agents").size(16.0).strong().color(Color32::WHITE));
+                        ui.label(egui::RichText::new(t!("Connect to Agents", "Conectar a agentes")).size(16.0).strong().color(Color32::WHITE));
                         ui.add_space(6.0);
                         let (col, txt) = if listening {
-                            (t::TEAL, format!("MCP active · {} tools", crate::bridge::mcp_tool_count()))
+                            (t::TEAL, tf!("MCP active · {} tools", "MCP activo · {} herramientas", crate::bridge::mcp_tool_count()))
                         } else {
-                            (t::TEXT_FAINT, "MCP starting…".to_string())
+                            (t::TEXT_FAINT, t!("MCP starting…", "MCP iniciándose…").to_string())
                         };
                         let (dr, _) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
                         ui.painter().circle_filled(dr.center(), 3.5, col);
                         ui.label(egui::RichText::new(txt).size(11.0).color(col));
                     });
                     ui.label(
-                        egui::RichText::new("Your agent can write notes, lyrics, harmonies, and expression — and render — directly in VocalSynth.")
+                        egui::RichText::new(t!("Your agent can write notes, lyrics, harmonies, and expression — and render — directly in VocalSynth.", "Tu agente puede escribir notas, letra, armonías y expresión, y renderizar, directamente en VocalSynth."))
                             .size(11.5)
                             .color(t::TEXT_DIM),
                     );
@@ -3393,7 +3413,7 @@ fn agents_modal(ctx: &egui::Context, st: &mut Ui, bridge: &Bridge) {
                     }
                     ui.painter().line_segment([Pos2::new(c.x - 5.0, c.y - 5.0), Pos2::new(c.x + 5.0, c.y + 5.0)], Stroke::new(1.5, col));
                     ui.painter().line_segment([Pos2::new(c.x + 5.0, c.y - 5.0), Pos2::new(c.x - 5.0, c.y + 5.0)], Stroke::new(1.5, col));
-                    if resp.on_hover_text("Close (Esc)").clicked() {
+                    if resp.on_hover_text(t!("Close (Esc)", "Cerrar (Esc)")).clicked() {
                         st.show_agents = false;
                     }
                 });
@@ -3411,11 +3431,11 @@ fn agents_modal(ctx: &egui::Context, st: &mut Ui, bridge: &Bridge) {
                 // Left column: clients and stdio command status.
                 ui.allocate_ui_with_layout(Vec2::new(NAV_W, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.set_width(NAV_W);
-                    section_caption(ui, "CLIENT");
+                    section_caption(ui, t!("CLIENT", "CLIENTE"));
                     let tabs = [
-                        (AgentTab::Codex, "Codex", "OpenAI · CLI & app", "codex"),
-                        (AgentTab::Claude, "Claude", "Code & Desktop", "claude"),
-                        (AgentTab::Other, "Other", "Antigravity, Cursor…", "mcp"),
+                        (AgentTab::Codex, "Codex", t!("OpenAI · CLI & app", "OpenAI · CLI y app"), "codex"),
+                        (AgentTab::Claude, "Claude", t!("Code & Desktop", "Code y Desktop"), "claude"),
+                        (AgentTab::Other, t!("Other", "Otros"), "Antigravity, Cursor…", "mcp"),
                     ];
                     for (tab, name, sub, kind) in tabs {
                         if agent_sidebar_item(ui, name, sub, st.agent_tab == tab, kind).clicked() {
@@ -3424,25 +3444,25 @@ fn agents_modal(ctx: &egui::Context, st: &mut Ui, bridge: &Bridge) {
                         ui.add_space(2.0);
                     }
                     ui.add_space(14.0);
-                    section_caption(ui, "vocalsynth-mcp CLI");
+                    section_caption(ui, t!("vocalsynth-mcp CLI", "COMANDO vocalsynth-mcp"));
                     if installed {
                         ui.horizontal(|ui| {
                             let (dr, _) = ui.allocate_exact_size(Vec2::splat(10.0), Sense::hover());
                             ui.painter().circle_filled(dr.center(), 3.5, t::OK);
                             ui.add_space(6.0);
-                            ui.label(egui::RichText::new("Installed").size(11.5).color(t::OK));
+                            ui.label(egui::RichText::new(t!("Installed", "Instalado")).size(11.5).color(t::OK));
                         });
                     } else {
-                        ui.label(egui::RichText::new("Required to connect over stdio.").size(11.0).color(t::TEXT_DIM));
+                        ui.label(egui::RichText::new(t!("Required to connect over stdio.", "Hace falta para conectar por stdio.")).size(11.0).color(t::TEXT_DIM));
                         ui.add_space(6.0);
-                        let btn = egui::Button::new(egui::RichText::new("Install").size(11.5).color(Color32::WHITE).strong())
+                        let btn = egui::Button::new(egui::RichText::new(t!("Install", "Instalar")).size(11.5).color(Color32::WHITE).strong())
                             .fill(t::ACCENT)
                             .corner_radius(CornerRadius::same(6))
                             .min_size(Vec2::new(NAV_W, 28.0));
                         if ui.add(btn).clicked() {
                             match install_mcp_cli() {
-                                Ok(p) => st.ok(format!("CLI installed at {}", p.display())),
-                                Err(e) => st.fail(format!("Could not install: {e:#}")),
+                                Ok(p) => st.ok(tf!("CLI installed at {}", "Comando instalado en {}", p.display())),
+                                Err(e) => st.fail(tf!("Could not install: {e:#}", "No se pudo instalar: {e:#}")),
                             }
                         }
                     }
@@ -3453,22 +3473,22 @@ fn agents_modal(ctx: &egui::Context, st: &mut Ui, bridge: &Bridge) {
                 ui.allocate_ui_with_layout(Vec2::new(right_w, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.set_width(right_w);
                     let install_prompt = agent_install_prompt(&mcp_url, st.agent_tab);
-                    section_caption(ui, "INSTALL PROMPT · PASTE THIS INTO YOUR AGENT");
+                    section_caption(ui, t!("INSTALL PROMPT · PASTE THIS INTO YOUR AGENT", "PROMPT DE INSTALACIÓN · PEGA ESTO EN TU AGENTE"));
                     install_prompt_card(ui, ctx, st, "install_prompt", &install_prompt);
                     ui.add_space(14.0);
 
                     let steps: [(&str, &'static str, &str); 2] = match st.agent_tab {
                         AgentTab::Codex => [
-                            ("OR MANUAL · IN TERMINAL", "codex_cmd", "codex mcp add vocalsynth -- vocalsynth-mcp"),
-                            ("OR OVER HTTP, NO BINARY", "codex_url", &mcp_url),
+                            (t!("OR MANUAL · IN TERMINAL", "O MANUAL · EN LA TERMINAL"), "codex_cmd", "codex mcp add vocalsynth -- vocalsynth-mcp"),
+                            (t!("OR OVER HTTP, NO BINARY", "O POR HTTP, SIN BINARIO"), "codex_url", &mcp_url),
                         ],
                         AgentTab::Claude => [
-                            ("OR MANUAL · CLAUDE CODE", "claude_cmd", "claude mcp add vocalsynth -- vocalsynth-mcp"),
+                            (t!("OR MANUAL · CLAUDE CODE", "O MANUAL · CLAUDE CODE"), "claude_cmd", "claude mcp add vocalsynth -- vocalsynth-mcp"),
                             ("CLAUDE DESKTOP · claude_desktop_config.json", "claude_json", json),
                         ],
                         AgentTab::Other => [
-                            ("OR MANUAL · STDIO MCP", "other_json", json),
-                            ("OR OVER HTTP (STREAMABLE)", "other_url", &mcp_url),
+                            (t!("OR MANUAL · STDIO MCP", "O MANUAL · STDIO MCP"), "other_json", json),
+                            (t!("OR OVER HTTP (STREAMABLE)", "O POR HTTP (STREAMABLE)"), "other_url", &mcp_url),
                         ],
                     };
                     for (i, (caption, tag, text)) in steps.into_iter().enumerate() {
@@ -3479,11 +3499,11 @@ fn agents_modal(ctx: &egui::Context, st: &mut Ui, bridge: &Bridge) {
                         code_field(ui, ctx, st, tag, text);
                     }
                     ui.add_space(16.0);
-                    section_caption(ui, "TRY ASKING");
+                    section_caption(ui, t!("TRY ASKING", "PRUEBA CON"));
                     let prompts = [
-                        ("p1", "Harmonies", "Create a vocal line in C minor at 110 BPM with 2 harmonies."),
-                        ("p2", "Lyrics", "Generate lyrics in Spanish, soften breathiness, and add vibrato."),
-                        ("p3", "Choir", "Create a stereo L/R choir, render all voices, and export WAV."),
+                        ("p1", t!("Harmonies", "Armonías"), t!("Create a vocal line in C minor at 110 BPM with 2 harmonies.", "Crea una línea vocal en Do menor a 110 BPM con 2 armonías.")),
+                        ("p2", t!("Lyrics", "Letra"), t!("Generate lyrics in Spanish, soften breathiness, and add vibrato.", "Genera letra en español, suaviza el aire y añade vibrato.")),
+                        ("p3", t!("Choir", "Coro"), t!("Create a stereo L/R choir, render all voices, and export WAV.", "Crea un coro estéreo L/R, renderiza todas las voces y exporta WAV.")),
                     ];
                     let n = prompts.len();
                     for (i, (tag, badge, text)) in prompts.into_iter().enumerate() {

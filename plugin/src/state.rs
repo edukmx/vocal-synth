@@ -111,7 +111,7 @@ impl Default for VocalTrack {
     fn default() -> Self {
         Self {
             id: 1,
-            name: "Voice 1".into(),
+            name: t!("Voice 1", "Voz 1").into(),
             voice: String::new(),
             language: "en".into(),
             expression: Expression::default(),
@@ -210,7 +210,7 @@ impl SongState {
                 .unwrap_or_default();
             self.tracks.push(VocalTrack {
                 id: 1,
-                name: "Voice 1".into(),
+                name: t!("Voice 1", "Voz 1").into(),
                 voice: self.voice.clone(),
                 language: "en".into(),
                 expression: self.expression.clone(),
@@ -939,14 +939,14 @@ impl SongState {
             .and_then(|p| p.file_stem())
             .and_then(|s| s.to_str())
             .map(str::to_string)
-            .unwrap_or_else(|| "Untitled".into())
+            .unwrap_or_else(|| t!("Untitled", "Sin título").into())
     }
 
     /// Saves the full project as `.vsp` JSON.
     pub fn save_to_file(&mut self, path: &Path) -> anyhow::Result<()> {
         self.ensure_tracks();
-        let json = serde_json::to_string_pretty(self).context("serialize project")?;
-        std::fs::write(path, json).with_context(|| format!("save {}", path.display()))?;
+        let json = serde_json::to_string_pretty(self).context(t!("serialize project", "serializar proyecto"))?;
+        std::fs::write(path, json).with_context(|| tf!("save {}", "guardar {}", path.display()))?;
         self.project_path = Some(path.to_path_buf());
         push_recent_project(path);
         Ok(())
@@ -954,8 +954,8 @@ impl SongState {
 
     /// Opens a saved `.vsp` project.
     pub fn load_from_file(path: &Path) -> anyhow::Result<Self> {
-        let text = std::fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?;
-        let mut s: Self = serde_json::from_str(&text).with_context(|| format!("invalid project in {}", path.display()))?;
+        let text = std::fs::read_to_string(path).with_context(|| tf!("read {}", "leer {}", path.display()))?;
+        let mut s: Self = serde_json::from_str(&text).with_context(|| tf!("invalid project in {}", "proyecto inválido en {}", path.display()))?;
         s.ensure_tracks();
         s.project_path = Some(path.to_path_buf());
         s.view_epoch = 1;

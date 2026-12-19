@@ -61,12 +61,12 @@ impl ExprTool {
 
     fn label(self) -> &'static str {
         match self {
-            Self::Breathiness => "Breathiness",
+            Self::Breathiness => t!("Breathiness", "Aire"),
             Self::Vibrato => "Vibrato",
-            Self::Energy => "Energy",
-            Self::Attenuation => "Attenuation",
+            Self::Energy => t!("Energy", "Intensidad"),
+            Self::Attenuation => t!("Attenuation", "Atenuación"),
             Self::PitchCents => "Pitch",
-            Self::Tension => "Tension",
+            Self::Tension => t!("Tension", "Tensión"),
         }
     }
 
@@ -152,9 +152,9 @@ impl CurveKind {
     fn label(self) -> &'static str {
         match self {
             Self::PitchCents => "Pitch (c)",
-            Self::Breathiness => "Breath (dB)",
-            Self::Energy => "Energy (dB)",
-            Self::Tension => "Tension",
+            Self::Breathiness => t!("Breath (dB)", "Aire (dB)"),
+            Self::Energy => t!("Energy (dB)", "Energía (dB)"),
+            Self::Tension => t!("Tension", "Tensión"),
         }
     }
 
@@ -542,7 +542,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
     painter.rect_filled(header, 0.0, t::PANEL);
     let ruler = Rect::from_min_max(Pos2::new(grid.left(), header.top()), Pos2::new(rect.right(), header.top() + RULER_H));
     let chords_bar = Rect::from_min_max(Pos2::new(grid.left(), ruler.bottom()), header.max);
-    painter.text(Pos2::new(rect.left() + 10.0, ruler.center().y), Align2::LEFT_CENTER, "TIME", FontId::proportional(9.5), t::TEXT_FAINT);
+    painter.text(Pos2::new(rect.left() + 10.0, ruler.center().y), Align2::LEFT_CENTER, t!("TIME", "TIEMPO"), FontId::proportional(9.5), t::TEXT_FAINT);
     let hp = painter.with_clip_rect(Rect::from_min_max(Pos2::new(grid.left(), header.top()), header.max));
     let show_secs = view.px_per_beat * 4.0 >= 95.0;
     for b in b0..=b1 {
@@ -562,7 +562,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
         }
     }
     painter.line_segment([Pos2::new(rect.left(), ruler.bottom()), Pos2::new(rect.right(), ruler.bottom())], Stroke::new(1.0, t::BORDER));
-    painter.text(Pos2::new(rect.left() + 10.0, chords_bar.center().y), Align2::LEFT_CENTER, "CHORDS", FontId::proportional(9.5), t::TEXT_FAINT);
+    painter.text(Pos2::new(rect.left() + 10.0, chords_bar.center().y), Align2::LEFT_CENTER, t!("CHORDS", "ACORDES"), FontId::proportional(9.5), t::TEXT_FAINT);
     for (s, e, name) in inp.chords {
         let cr = Rect::from_min_max(
             Pos2::new(x_of(beat_of(*s)) + 1.0, chords_bar.top() + 3.0),
@@ -724,9 +724,9 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             }
             None if lane.active && blocks.is_empty() => {
                 let msg = if inp.melody.is_empty() {
-                    "Double-click in the piano roll below to create notes, or drop a .mid file"
+                    t!("Double-click in the piano roll below to create notes, or drop a .mid file", "Doble clic en el piano roll de abajo para crear notas, o arrastra un .mid")
                 } else {
-                    "Click \"Render vocal\" to see and hear the waveform here"
+                    t!("Click \"Render vocal\" to see and hear the waveform here", "Pulsa «Renderizar voz» para ver y escuchar la onda aquí")
                 };
                 wp.text(wave_area.center(), Align2::CENTER_CENTER, msg, FontId::proportional(11.5), t::TEXT_FAINT);
             }
@@ -764,7 +764,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
             if let Some((_, r, _, _)) = blocks.iter().find(|b| b.0 == k) {
                 let d = view.clip_drag.map(|c| c.3).unwrap_or(0.0);
-                let txt = format!("{}{:.2} beats", if d >= 0.0 { "+" } else { "" }, d);
+                let txt = tf!("{}{:.2} beats", "{}{:.2} pulsos", if d >= 0.0 { "+" } else { "" }, d);
                 let bg = Rect::from_min_size(Pos2::new(r.left() + 4.0, r.top() + 2.0), Vec2::new(96.0, 16.0));
                 wp.rect_filled(bg, CornerRadius::same(4), t::PANEL.gamma_multiply(0.95));
                 wp.text(bg.center(), Align2::CENTER_CENTER, txt, FontId::monospace(10.0), Color32::WHITE);
@@ -798,15 +798,15 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
                 let mut close = false;
                 wave_resp.clone().context_menu(|ui| {
                     ui.set_min_width(170.0);
-                    if ui.button("Split here").clicked() {
+                    if ui.button(t!("Split here", "Cortar aquí")).clicked() {
                         events.push(Event::CutAt(li, t_s));
                         close = true;
                     }
-                    if k + 1 < n_pieces && ui.button("Join with next").clicked() {
+                    if k + 1 < n_pieces && ui.button(t!("Join with next", "Unir con el siguiente")).clicked() {
                         events.push(Event::JoinPiece(li, k));
                         close = true;
                     }
-                    if ui.button(egui::RichText::new("Delete piece").color(t::DANGER)).clicked() {
+                    if ui.button(egui::RichText::new(t!("Delete piece", "Borrar trozo")).color(t::DANGER)).clicked() {
                         events.push(Event::DeletePiece(li, k));
                         close = true;
                     }
@@ -818,7 +818,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
                     view.piece_menu = None;
                 }
             } else if hovered_block.is_some() && !inp.locked {
-                wave_resp.on_hover_text("Drag to move · right-click: split, join, or delete");
+                wave_resp.on_hover_text(t!("Drag to move · right-click: split, join, or delete", "Arrastra para mover · clic derecho: cortar, unir o borrar"));
             }
         }
         if li + 1 < n_lanes {
@@ -833,7 +833,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
     painter.line_segment([Pos2::new(rect.left(), toolbar_r.bottom()), Pos2::new(rect.right(), toolbar_r.bottom())], Stroke::new(1.0, t::BORDER));
     let mut tb_ui = ui.new_child(egui::UiBuilder::new().max_rect(toolbar_r.shrink2(Vec2::new(8.0, 3.0))).layout(egui::Layout::left_to_right(egui::Align::Center)));
     tb_ui.spacing_mut().item_spacing.x = 4.0;
-    tb_ui.label(egui::RichText::new("NOTE").size(9.5).color(t::TEXT_FAINT).strong());
+    tb_ui.label(egui::RichText::new(t!("NOTE", "NOTA")).size(9.5).color(t::TEXT_FAINT).strong());
     tb_ui.add_space(4.0);
 
     let sel_expr = view.selected.and_then(|i| inp.exprs.get(i).copied());
@@ -875,12 +875,12 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
         // Note lyric: visible button that opens the inline editor (also double-click or Enter)
         let tok = inp.tokens.get(sel_idx).cloned().unwrap_or_default();
         let lyric_btn = egui::Button::new(
-            egui::RichText::new(format!("Lyric:  {}", if tok.is_empty() { "—" } else { tok.as_str() })).size(12.0).color(Color32::WHITE),
+            egui::RichText::new(tf!("Lyric:  {}", "Letra:  {}", if tok.is_empty() { "—" } else { tok.as_str() })).size(12.0).color(Color32::WHITE),
         )
         .fill(t::ACCENT.gamma_multiply(0.35))
         .stroke(Stroke::new(1.0, t::ACCENT))
         .corner_radius(CornerRadius::same(6));
-        if tb_ui.add_enabled(!inp.locked, lyric_btn).on_hover_text("Change this note's lyric (double-click the note or press Enter). Tab moves to the next note; '+' extends the previous syllable").clicked() {
+        if tb_ui.add_enabled(!inp.locked, lyric_btn).on_hover_text(t!("Change this note's lyric (double-click the note or press Enter). Tab moves to the next note; '+' extends the previous syllable", "Cambiar la letra de esta nota (doble clic en la nota o Enter). Tab pasa a la siguiente; «+» alarga la sílaba anterior")).clicked() {
             view.editing = Some((sel_idx, tok, true));
         }
         tb_ui.add_space(6.0);
@@ -923,18 +923,18 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
             tool.set(&mut expr, val);
             events.push(Event::SetNoteExpr(sel_idx, expr));
         }
-        if !expr.is_default() && tb_ui.add_enabled(!inp.locked, egui::Button::new("Reset note").small()).clicked() {
+        if !expr.is_default() && tb_ui.add_enabled(!inp.locked, egui::Button::new(t!("Reset note", "Reset nota")).small()).clicked() {
             events.push(Event::SetNoteExpr(sel_idx, NoteExpr::default()));
         }
     } else {
         tb_ui.label(
-            egui::RichText::new(format!("{} · Click a note to edit · Double-click: edit lyric · Drag body/edges to move or resize", view.expr_tool.label()))
+            egui::RichText::new(tf!("{} · Click a note to edit · Double-click: edit lyric · Drag body/edges to move or resize", "{} · Clic en una nota para editarla · Doble clic: cambiar su letra · Arrastra cuerpo/bordes para mover o alargar", view.expr_tool.label()))
                 .size(11.5)
                 .color(t::TEXT_FAINT),
         );
     }
     tb_ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if t::chip(ui, view.show_curves, "Curves").on_hover_text("Open continuous curves lane (pencil for pitch, breathiness, energy, and tension)").clicked() {
+        if t::chip(ui, view.show_curves, t!("Curves", "Curvas")).on_hover_text(t!("Open continuous curves lane (pencil for pitch, breathiness, energy, and tension)", "Abrir carril de curvas continuas (lápiz de pitch, aire, energía y tensión)")).clicked() {
             view.show_curves = !view.show_curves;
         }
     });
@@ -1188,7 +1188,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
         };
         if let Some(n) = inp.melody.get(idx) {
             let nr = note_rect(idx, n, Some(d));
-            let txt = format!("{} · {:.2} beats", note_name(midi), beat_of(dur_s));
+            let txt = tf!("{} · {:.2} beats", "{} · {:.2} pulsos", note_name(midi), beat_of(dur_s));
             let bg = Rect::from_min_size(Pos2::new(nr.left(), (nr.top() - 22.0).max(grid.top() + 2.0)), Vec2::new(112.0, 18.0));
             gp.rect_filled(bg, CornerRadius::same(4), t::PANEL.gamma_multiply(0.95));
             gp.rect_stroke(bg, CornerRadius::same(4), Stroke::new(1.0, t::ACCENT), StrokeKind::Inside);
@@ -1198,7 +1198,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
 
     // While singing: banner at top of grid (editing resumes when done)
     if inp.locked {
-        let txt = "Singing… editing resumes when finished";
+        let txt = t!("Singing… editing resumes when finished", "Cantando… la edición vuelve al terminar");
         let galley = ui.painter().layout_no_wrap(txt.into(), FontId::proportional(12.0), Color32::WHITE);
         let r = Rect::from_center_size(Pos2::new(grid.center().x, grid.top() + 18.0), galley.size() + Vec2::new(22.0, 10.0));
         let p = ui.painter().with_clip_rect(grid);
@@ -1273,7 +1273,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
         let mut cancel = false;
         egui::Area::new(ui.id().with("lyric-edit")).fixed_pos(pos).order(egui::Order::Foreground).show(ui.ctx(), |ui| {
             egui::Frame::popup(ui.style()).inner_margin(4.0).show(ui, |ui| {
-                let out = egui::TextEdit::singleline(text).desired_width(110.0).font(FontId::proportional(14.0)).hint_text("word or +").show(ui);
+                let out = egui::TextEdit::singleline(text).desired_width(110.0).font(FontId::proportional(14.0)).hint_text(t!("word or +", "palabra o +")).show(ui);
                 let r = out.response;
                 if *want_focus {
                     // Select the entire word on open so typing replaces it.
@@ -1387,7 +1387,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
                 .collect();
             cp.add(egui::Shape::line(screen_pts, Stroke::new(2.0, col)));
         } else {
-            cp.text(ca.center(), Align2::CENTER_CENTER, "Drag here to draw the curve · Right-click to clear", FontId::proportional(11.0), t::TEXT_FAINT);
+            cp.text(ca.center(), Align2::CENTER_CENTER, t!("Drag here to draw the curve · Right-click to clear", "Arrastra aquí para dibujar la curva · Clic derecho para borrar"), FontId::proportional(11.0), t::TEXT_FAINT);
         }
 
         let c_resp = ui.interact(ca, ui.id().with("curve-lane"), Sense::click_and_drag());
@@ -1489,11 +1489,11 @@ fn zoom_controls(ui: &mut egui::Ui, view: &mut View, grid: Rect) {
         H(f32),
     }
     let items: [(Z, f32, &str); 5] = [
-        (Z::Fit, 78.0, "Fit all notes in view (Cmd 0)"),
-        (Z::V(1.0 / 1.25), 40.0, "Zoom out vertically: show more notes (Option + scroll)"),
-        (Z::V(1.25), 40.0, "Zoom in vertically (Option + scroll)"),
-        (Z::H(1.0 / 1.4), 40.0, "Zoom out in time (Cmd −, Cmd + scroll)"),
-        (Z::H(1.4), 40.0, "Zoom in on time (Cmd +, Cmd + scroll)"),
+        (Z::Fit, 78.0, t!("Fit all notes in view (Cmd 0)", "Encuadrar todas las notas (Cmd 0)")),
+        (Z::V(1.0 / 1.25), 40.0, t!("Zoom out vertically: show more notes (Option + scroll)", "Alejar en vertical: más notas a la vista (Opción + rueda)")),
+        (Z::V(1.25), 40.0, t!("Zoom in vertically (Option + scroll)", "Acercar en vertical (Opción + rueda)")),
+        (Z::H(1.0 / 1.4), 40.0, t!("Zoom out in time (Cmd −, Cmd + scroll)", "Alejar en el tiempo (Cmd −, Cmd + rueda)")),
+        (Z::H(1.4), 40.0, t!("Zoom in on time (Cmd +, Cmd + scroll)", "Acercar en el tiempo (Cmd +, Cmd + rueda)")),
     ];
     let h = 26.0;
     let gap = 2.0;
@@ -1526,7 +1526,7 @@ fn zoom_controls(ui: &mut egui::Ui, view: &mut View, grid: Rect) {
                     p.line_segment([Pos2::new(cx, cy), Pos2::new(cx + 3.5 * dx, cy)], st);
                     p.line_segment([Pos2::new(cx, cy), Pos2::new(cx, cy + 3.5 * dy)], st);
                 }
-                p.text(Pos2::new(r.left() + 24.0, c.y), Align2::LEFT_CENTER, "Fit all", FontId::proportional(12.0), col);
+                p.text(Pos2::new(r.left() + 24.0, c.y), Align2::LEFT_CENTER, t!("Fit all", "Ver todo"), FontId::proportional(12.0), col);
             }
             Z::V(f) | Z::H(f) => {
                 // axis (double arrow) on the left and +/- sign on the right

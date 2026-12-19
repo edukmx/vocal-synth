@@ -11,6 +11,8 @@ use std::sync::{Arc, Mutex};
 use nih_plug::prelude::*;
 use nih_plug_egui::EguiState;
 
+#[macro_use]
+mod i18n;
 mod bridge;
 mod editor;
 #[cfg(target_os = "macos")]
@@ -58,7 +60,7 @@ impl Default for VsParams {
             editor_state: EguiState::from_size(1320, 820),
             song: Arc::new(Mutex::new(SongState::default())),
             gain: FloatParam::new(
-                "Volume",
+                t!("Volume", "Volumen"),
                 util::db_to_gain(0.0),
                 FloatRange::Skewed {
                     min: util::db_to_gain(-30.0),
