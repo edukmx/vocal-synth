@@ -1,0 +1,10 @@
+# English with CHiAKi: one word per note, "+" = next syllable or melisma.
+-      R   1
+hello  E4  1
++      G4  1
+my     A4  1
+friend G4  2
+-      R   1
+sing   C5  1
+with   B4  1
+me     G4  3

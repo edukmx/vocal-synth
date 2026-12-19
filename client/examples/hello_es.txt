@@ -1,0 +1,6 @@
+# "Hola, ¿qué tal?" — sílaba nota pulsos
+o   C4  1
+la  E4  1
+-   R   0.5
+que G4  1
+tal E4  2

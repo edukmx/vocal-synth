@@ -1,0 +1,1 @@
+You are in the VocalSynth-RVC-PC folder. Read CLAUDE.md in this folder and execute it from start to finish: train both RVC v2 voices (vocalset_f and vocalset_m) with Applio on the RTX 4070 and place the exported .onnx files in the output\ folder. Only interrupt me if something blocks you or requires my permission.

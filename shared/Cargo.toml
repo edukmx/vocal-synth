@@ -1,0 +1,14 @@
+[package]
+name = "vocalsynth-shared"
+version = "0.1.0"
+edition = "2021"
+description = "VocalSynth — shared client and plugin code: MIDI, API contract, text song format, and engine HTTP calls"
+
+[dependencies]
+# Blocking HTTP, no TLS (the engine serves HTTP on localhost/LAN).
+ureq = { version = "2", default-features = false, features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+midly = "0.5"
+hound = "3"                  # read the WAV returned by the engine

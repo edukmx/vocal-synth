@@ -1,0 +1,29 @@
+# Build artifacts
+target/
+**/target/
+target-*/
+
+# Voices, models, and downloads: hundreds of MB and some licenses forbid redistribution.
+voicebanks/
+_dl/
+*.onnx
+*.pth
+*.ckpt
+
+# Generated audio
+renders/
+*.wav
+
+# RVC training: the PC package is regenerated; the dataset is downloaded there
+_train/vocalset/
+_train/*.zip
+
+# OS and editors
+.DS_Store
+.idea/
+__pycache__/
+*.pyc
+
+# Secrets
+.env
+*.key

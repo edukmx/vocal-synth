@@ -1,0 +1,51 @@
+[package]
+name = "vocalsynth-engine"
+version = "0.1.0"
+edition = "2021"
+description = "VocalSynth — inference engine (Phase 0): HTTP API notes+lyrics -> wav"
+
+[dependencies]
+axum = "0.7"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+hound = "3"                 # WAV encoding
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# Calls to the lyrics LLM (DeepInfra, OpenAI-compatible API). System TLS.
+ureq = { version = "2", default-features = false, features = ["json", "native-tls"] }
+native-tls = "0.2"
+
+# --- ONNX inference ---
+# ort (ONNX Runtime). Optional: the default Mac build does not need it.
+ort = { version = "=2.0.0-rc.15", optional = true, default-features = false }
+# Transcribe lyrics from a singing voice (Whisper via whisper.cpp, Unlicense; Metal GPU on macOS).
+whisper-rs = { version = "=0.16.0", optional = true }
+
+[features]
+# `onnx`: compiles the onnx module with ONNX Runtime (CPU, cross-platform; useful for loading/validating on Mac).
+onnx = ["dep:ort", "ort/std", "ort/download-binaries", "ort/tls-native"]
+# `transcribe`: import singing voice (RMVPE + Whisper) -> notes, pitch curve, and lyrics.
+transcribe = ["onnx", "dep:whisper-rs", "whisper-rs/metal"]
+# `cuda`: GPU on PC. Use it there: cargo build --release --features cuda
+cuda = ["onnx", "ort/cuda"]
+# `coreml`: Mac GPU + Neural Engine. Ops unsupported by CoreML fall back to CPU.
+coreml = ["onnx", "ort/coreml"]
+
+[profile.release]
+opt-level = 3
+
+[[bin]]
+name = "vocalsynth-engine"
+path = "src/main.rs"
+
+[[bin]]
+name = "inspect"
+path = "src/bin/inspect.rs"
+required-features = ["onnx"]
+
+[[bin]]
+name = "render_test"
+path = "src/bin/render_test.rs"
+required-features = ["onnx"]

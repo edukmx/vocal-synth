@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  check-macos:
+    name: Test & Clippy (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            shared -> target
+            client -> target
+            engine -> target
+            plugin -> target
+      - name: Test & Clippy shared
+        working-directory: shared
+        run: cargo test && cargo clippy --all-targets -- -D warnings
+      - name: Test & Clippy client
+        working-directory: client
+        run: cargo test && cargo clippy --all-targets -- -D warnings
+      - name: Test & Clippy engine (without ONNX)
+        working-directory: engine
+        run: cargo test && cargo clippy --all-targets -- -D warnings
+      - name: Test & Clippy plugin
+        working-directory: plugin
+        run: cargo test && cargo clippy --all-targets -- -D warnings
+
+  check-windows:
+    name: Test & Clippy core (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            shared -> target
+            client -> target
+            engine -> target
+      - name: Test & Clippy shared
+        working-directory: shared
+        run: cargo test && cargo clippy --all-targets -- -D warnings
+      - name: Test & Clippy client
+        working-directory: client
+        run: cargo test && cargo clippy --all-targets -- -D warnings
+      - name: Test & Clippy engine (without ONNX)
+        working-directory: engine
+        run: cargo test && cargo clippy --all-targets -- -D warnings
