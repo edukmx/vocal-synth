@@ -22,6 +22,7 @@ mod roll;
 pub mod state;
 mod theme;
 mod undo;
+pub mod fx;
 mod window;
 
 use bridge::Bridge;

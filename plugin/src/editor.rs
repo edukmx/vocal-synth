@@ -107,6 +107,20 @@ struct Ui {
     agent_tab: AgentTab,
     /// Last item copied to clipboard (to show "Copied").
     copied_tag: Option<(&'static str, Instant)>,
+    /// Track audio with its effects applied, by `VocalTrack.id` (`rendered` stays dry).
+    fx_cache: HashMap<u64, FxDone>,
+    /// Effects processed in the background, waiting to be picked up.
+    fx_inbox: Arc<Mutex<Vec<(u64, FxDone)>>>,
+    /// Tracks whose effects are being processed.
+    fx_busy: std::collections::HashSet<u64>,
+}
+
+/// A track's audio with its effects: for which dry audio (`Arc` address) and settings.
+struct FxDone {
+    src: usize,
+    fx: crate::fx::TrackFx,
+    track: Arc<Track>,
+    wet: Option<Arc<crate::fx::Wet>>,
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq)]
@@ -195,9 +209,44 @@ fn build_audible_stems(st: &Ui, song: &SongState) -> Vec<MixStem> {
         .filter_map(|i| {
             let tr = &song.tracks[i];
             let audio = st.rendered.get(&tr.id)?.clone();
-            Some(MixStem::new(audio, tr.volume, tr.pan))
+            // with effects: the processed audio of this same render (while new settings are
+            // being processed, the previous ones keep sounding)
+            let done = tr.fx.any_on().then(|| st.fx_cache.get(&tr.id)).flatten().filter(|d| d.src == Arc::as_ptr(&audio) as usize);
+            Some(match done {
+                Some(d) => MixStem::new(d.track.clone(), tr.volume, tr.pan).with_wet(d.wet.clone(), tr.volume, tr.pan),
+                None => MixStem::new(audio, tr.volume, tr.pan),
+            })
         })
         .collect()
+}
+
+/// Keeps each track's effects up to date: picks up processed audio and starts processing
+/// (in the background, one job per track at a time) when the audio or the settings change.
+fn update_fx(ctx: &egui::Context, st: &mut Ui, song: &SongState) {
+    let done: Vec<(u64, FxDone)> = std::mem::take(&mut *st.fx_inbox.lock().unwrap());
+    for (id, d) in done {
+        st.fx_busy.remove(&id);
+        st.fx_cache.insert(id, d);
+        st.mix_dirty = true;
+    }
+    st.fx_cache.retain(|id, _| song.tracks.iter().any(|t| t.id == *id && t.fx.any_on()));
+    for tr in &song.tracks {
+        if !tr.fx.any_on() || st.fx_busy.contains(&tr.id) {
+            continue;
+        }
+        let Some(audio) = st.rendered.get(&tr.id).cloned() else { continue };
+        let src = Arc::as_ptr(&audio) as usize;
+        if st.fx_cache.get(&tr.id).is_some_and(|d| d.src == src && d.fx == tr.fx) {
+            continue;
+        }
+        st.fx_busy.insert(tr.id);
+        let (id, fx, inbox, ctx) = (tr.id, tr.fx, st.fx_inbox.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let (track, wet) = crate::fx::process(&audio, &fx);
+            inbox.lock().unwrap().push((id, FxDone { src, fx, track: Arc::new(track), wet: wet.map(Arc::new) }));
+            ctx.request_repaint();
+        });
+    }
 }
 
 fn publish_mix(st: &Ui, song: &SongState, shared: &Shared) {
@@ -487,6 +536,7 @@ pub fn create(params: Arc<VsParams>, shared: Arc<Shared>, bridge: Arc<Bridge>) -
             }
         });
 
+        update_fx(ctx, st, &song);
         if st.mix_dirty {
             st.mix_dirty = false;
             publish_mix(st, &song, &shared);
@@ -979,7 +1029,8 @@ fn export_wav_to_path(st: &mut Ui, song: &SongState, path: &Path) {
         st.fail(t!("No rendered tracks to export", "No hay pistas renderizadas para exportar"));
         return;
     }
-    let res = if stems.len() == 1 {
+    // a single dry track is written as rendered; with effects it goes through the mix
+    let res = if stems.len() == 1 && stems[0].wet.is_none() && !stems[0].track.wav.is_empty() {
         std::fs::write(&path, &stems[0].track.wav)
             .map(|()| stems[0].track.start_s)
             .map_err(anyhow::Error::from)
@@ -2269,6 +2320,106 @@ fn copy_to_singer_menu(ui: &mut egui::Ui, st: &mut Ui, song: &mut SongState, src
     }
 }
 
+/// Effects icon (three mixer faders) painted over a button.
+fn paint_fx_icon(ui: &egui::Ui, r: Rect, col: Color32) {
+    let p = ui.painter();
+    let c = r.center();
+    for (k, knob) in [(-1.0_f32, 2.5_f32), (0.0, -2.5), (1.0, 1.0)] {
+        let x = c.x + k * 4.0;
+        p.line_segment([Pos2::new(x, c.y - 5.5), Pos2::new(x, c.y + 5.5)], Stroke::new(1.2, col.gamma_multiply(0.7)));
+        p.rect_filled(Rect::from_center_size(Pos2::new(x, c.y + knob), Vec2::new(4.5, 2.6)), CornerRadius::same(1), col);
+    }
+}
+
+/// One effect's header: on/off toggle with its name. Returns whether it was toggled.
+fn fx_header(ui: &mut egui::Ui, on: &mut bool, name: &str) -> bool {
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        if t::chip(ui, *on, if *on { "ON" } else { "OFF" }).clicked() {
+            *on = !*on;
+            changed = true;
+        }
+        ui.label(egui::RichText::new(name).size(12.5).strong().color(if *on { t::TEXT } else { t::TEXT_DIM }));
+    });
+    changed
+}
+
+/// One effect parameter: label, slider and its value.
+fn fx_slider(ui: &mut egui::Ui, v: &mut f32, range: std::ops::RangeInclusive<f32>, label: &str, fmt: impl Fn(f32) -> String, log: bool) -> bool {
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.add_sized([82.0, 18.0], egui::Label::new(egui::RichText::new(label).size(11.0).color(t::TEXT_DIM)));
+        ui.spacing_mut().slider_width = 100.0;
+        changed = ui.add(egui::Slider::new(v, range).show_value(false).logarithmic(log)).changed();
+        ui.label(egui::RichText::new(fmt(*v)).font(FontId::monospace(10.5)).color(t::TEXT_DIM));
+    });
+    changed
+}
+
+/// Effects panel of one track. Returns whether anything changed.
+fn fx_menu(ui: &mut egui::Ui, fx: &mut crate::fx::TrackFx) -> bool {
+    let db = |v: f32| format!("{v:+.1} dB");
+    let hz = |v: f32| if v >= 1000.0 { format!("{:.1} kHz", v / 1000.0) } else { format!("{v:.0} Hz") };
+    let pct = |v: f32| format!("{:.0}%", v * 100.0);
+    let ms = |v: f32| format!("{v:.0} ms");
+    let mut ch = false;
+    ui.label(egui::RichText::new(t!("TRACK EFFECTS", "EFECTOS DE LA PISTA")).size(9.5).color(t::TEXT_FAINT).strong());
+    ui.add_space(2.0);
+
+    ch |= fx_header(ui, &mut fx.eq.on, "EQ");
+    if fx.eq.on {
+        let e = &mut fx.eq;
+        ch |= fx_slider(ui, &mut e.low_cut_hz, 20.0..=400.0, t!("Low cut", "Corte graves"), |v| if v <= 21.0 { t!("off", "no").into() } else { hz(v) }, true);
+        ch |= fx_slider(ui, &mut e.low_db, -12.0..=12.0, t!("Lows", "Graves"), db, false);
+        ch |= fx_slider(ui, &mut e.mid_db, -12.0..=12.0, t!("Mids", "Medios"), db, false);
+        ch |= fx_slider(ui, &mut e.mid_hz, 300.0..=6000.0, t!("Mid freq", "Frec. medios"), hz, true);
+        ch |= fx_slider(ui, &mut e.high_db, -12.0..=12.0, t!("Highs", "Agudos"), db, false);
+    }
+    ui.separator();
+    ch |= fx_header(ui, &mut fx.comp.on, t!("Compression", "Compresión"));
+    if fx.comp.on {
+        let c = &mut fx.comp;
+        ch |= fx_slider(ui, &mut c.threshold_db, -40.0..=0.0, t!("Threshold", "Umbral"), |v| format!("{v:.0} dB"), false);
+        ch |= fx_slider(ui, &mut c.ratio, 1.0..=12.0, "Ratio", |v| format!("{v:.1}:1"), true);
+        ch |= fx_slider(ui, &mut c.attack_ms, 1.0..=100.0, t!("Attack", "Ataque"), ms, true);
+        ch |= fx_slider(ui, &mut c.release_ms, 20.0..=600.0, "Release", ms, true);
+        ch |= fx_slider(ui, &mut c.makeup_db, 0.0..=18.0, t!("Gain", "Ganancia"), db, false);
+    }
+    ui.separator();
+    ch |= fx_header(ui, &mut fx.delay.on, "Delay");
+    if fx.delay.on {
+        let d = &mut fx.delay;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+            for (beats, name) in [(0.25, "1/16"), (0.5, "1/8"), (0.75, "1/8."), (1.0, "1/4"), (1.5, "1/4."), (2.0, "1/2")] {
+                if t::chip(ui, (d.beats - beats).abs() < 1e-3, name).on_hover_text(t!("Delay time, follows the tempo", "Tiempo del delay, sigue el tempo")).clicked() {
+                    d.beats = beats;
+                    ch = true;
+                }
+            }
+        });
+        ch |= fx_slider(ui, &mut d.feedback, 0.0..=0.9, t!("Feedback", "Repeticiones"), pct, false);
+        ch |= fx_slider(ui, &mut d.mix, 0.0..=1.0, t!("Level", "Nivel"), pct, false);
+    }
+    ui.separator();
+    ch |= fx_header(ui, &mut fx.reverb.on, "Reverb");
+    if fx.reverb.on {
+        let r = &mut fx.reverb;
+        ch |= fx_slider(ui, &mut r.size, 0.0..=1.0, t!("Size", "Tamaño"), pct, false);
+        ch |= fx_slider(ui, &mut r.damping, 0.0..=1.0, t!("Damping", "Amortiguar"), pct, false);
+        ch |= fx_slider(ui, &mut r.predelay_ms, 0.0..=120.0, "Pre-delay", ms, false);
+        ch |= fx_slider(ui, &mut r.mix, 0.0..=1.0, t!("Level", "Nivel"), pct, false);
+    }
+    if fx.any_on() {
+        ui.add_space(4.0);
+        if ui.small_button(t!("Turn all off", "Apagar todos")).clicked() {
+            *fx = crate::fx::TrackFx { eq: crate::fx::EqFx { on: false, ..fx.eq }, comp: crate::fx::CompFx { on: false, ..fx.comp }, delay: crate::fx::DelayFx { on: false, ..fx.delay }, reverb: crate::fx::ReverbFx { on: false, ..fx.reverb } };
+            ch = true;
+        }
+    }
+    ch
+}
+
 /// Copy icon (two overlapping sheets) painted over a button.
 fn paint_copy_icon(ui: &egui::Ui, r: Rect, col: Color32) {
     let p = ui.painter();
@@ -2373,6 +2524,21 @@ fn tracks_section(ctx: &egui::Context, ui: &mut egui::Ui, st: &mut Ui, song: &mu
                             });
                             paint_copy_icon(ui, copy.response.rect, t::TEXT_DIM);
                             copy.response.on_hover_text(t!("Copy to another singer: same melody and lyrics with another model", "Copiar a otra cantante: la misma melodía y letra con otro modelo"));
+                            let fx_on = song.tracks[i].fx.any_on();
+                            let fx_btn = ui.menu_button(egui::RichText::new("    ").size(10.5), |ui| {
+                                ui.set_min_width(250.0);
+                                ui.set_max_width(250.0);
+                                if fx_menu(ui, &mut song.tracks[i].fx) {
+                                    st.mix_dirty = true;
+                                    st.dirty = true;
+                                }
+                            });
+                            paint_fx_icon(ui, fx_btn.response.rect, if fx_on { t::ACCENT } else { t::TEXT_DIM });
+                            fx_btn.response.on_hover_text(if fx_on {
+                                t!("Effects (on): EQ, compression, delay and reverb", "Efectos (activos): EQ, compresión, delay y reverb")
+                            } else {
+                                t!("Effects: EQ, compression, delay and reverb", "Efectos: EQ, compresión, delay y reverb")
+                            });
                             let tr_mut = &mut song.tracks[i];
                             let s_btn = egui::Button::new(egui::RichText::new("S").size(10.5).strong().color(if tr_mut.solo { Color32::BLACK } else { t::TEXT_DIM }))
                                 .fill(if tr_mut.solo { Color32::from_rgb(0xfb, 0xbf, 0x24) } else { t::BG })

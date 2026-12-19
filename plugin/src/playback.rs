@@ -87,6 +87,10 @@ pub struct MixStem {
     pub track: Arc<Track>,
     pub gain_l: f32,
     pub gain_r: f32,
+    /// Stereo effects return (delay, reverb) and its gains (volume, pan as balance).
+    pub wet: Option<Arc<crate::fx::Wet>>,
+    pub wet_l: f32,
+    pub wet_r: f32,
 }
 
 impl MixStem {
@@ -95,7 +99,38 @@ impl MixStem {
         let p = pan.clamp(-1.0, 1.0);
         let angle = (p + 1.0) * std::f32::consts::FRAC_PI_4;
         let v = volume.max(0.0);
-        Self { track, gain_l: v * angle.cos(), gain_r: v * angle.sin() }
+        Self { track, gain_l: v * angle.cos(), gain_r: v * angle.sin(), wet: None, wet_l: 0.0, wet_r: 0.0 }
+    }
+
+    /// Adds the stereo effects return: kept stereo, balanced by `pan`.
+    pub fn with_wet(mut self, wet: Option<Arc<crate::fx::Wet>>, volume: f32, pan: f32) -> Self {
+        let p = pan.clamp(-1.0, 1.0);
+        let v = volume.max(0.0);
+        self.wet = wet;
+        self.wet_l = v * (1.0 - p).min(1.0);
+        self.wet_r = v * (1.0 + p).min(1.0);
+        self
+    }
+
+    pub fn start_s(&self) -> f64 {
+        self.wet.as_ref().map_or(self.track.start_s, |w| w.start_s.min(self.track.start_s))
+    }
+
+    pub fn end_s(&self) -> f64 {
+        self.wet.as_ref().map_or(self.track.end_s(), |w| w.end_s().max(self.track.end_s()))
+    }
+
+    /// Stereo sample of this stem at song second `t`.
+    #[inline]
+    pub fn frame_at(&self, t: f64) -> (f32, f32) {
+        let s = self.track.sample_at(t);
+        let (mut l, mut r) = (s * self.gain_l, s * self.gain_r);
+        if let Some(w) = &self.wet {
+            let (wl, wr) = w.at(t);
+            l += wl * self.wet_l;
+            r += wr * self.wet_r;
+        }
+        (l, r)
     }
 }
 
@@ -116,8 +151,8 @@ pub fn encode_mono_wav(samples: &[f32], sample_rate: u32) -> anyhow::Result<Vec<
 /// Mixes a list of tracks into a 16-bit PCM stereo WAV (for exporting duets, chords, and choirs).
 pub fn mix_to_stereo_wav(stems: &[MixStem], sample_rate: u32) -> anyhow::Result<(Vec<u8>, f64)> {
     anyhow::ensure!(!stems.is_empty(), t!("no audible tracks to export", "no hay pistas audibles para exportar"));
-    let start_s = stems.iter().map(|s| s.track.start_s).fold(f64::INFINITY, f64::min);
-    let end_s = stems.iter().map(|s| s.track.end_s()).fold(f64::NEG_INFINITY, f64::max);
+    let start_s = stems.iter().map(|s| s.start_s()).fold(f64::INFINITY, f64::min);
+    let end_s = stems.iter().map(|s| s.end_s()).fold(f64::NEG_INFINITY, f64::max);
     let total = (((end_s - start_s).max(0.0) * sample_rate as f64).ceil() as usize).max(1);
     let spec = hound::WavSpec {
         channels: 2,
@@ -133,9 +168,9 @@ pub fn mix_to_stereo_wav(stems: &[MixStem], sample_rate: u32) -> anyhow::Result<
             let t = start_s + i as f64 * dt;
             let (mut l, mut r) = (0.0_f32, 0.0_f32);
             for st in stems {
-                let s = st.track.sample_at(t);
-                l += s * st.gain_l;
-                r += s * st.gain_r;
+                let (sl, sr) = st.frame_at(t);
+                l += sl;
+                r += sr;
             }
             w.write_sample((soft_clip(l) * i16::MAX as f32).round() as i16)?;
             w.write_sample((soft_clip(r) * i16::MAX as f32).round() as i16)?;
@@ -267,7 +302,7 @@ impl Shared {
     /// Shortcut for a single centered mono track.
     #[cfg(test)]
     pub fn publish(&self, track: Arc<Track>) {
-        self.publish_mix(vec![MixStem { track, gain_l: 1.0, gain_r: 1.0 }]);
+        self.publish_mix(vec![MixStem { track, gain_l: 1.0, gain_r: 1.0, wet: None, wet_l: 0.0, wet_r: 0.0 }]);
     }
 
     /// From the UI, periodically: drops mixes no longer used by the audio thread.
@@ -494,7 +529,7 @@ impl Player {
             shared.position_s.store(f32::NAN, Ordering::Relaxed);
             return;
         }
-        let max_end = self.mix.iter().map(|s| s.track.end_s()).fold(0.0_f64, f64::max);
+        let max_end = self.mix.iter().map(|s| s.end_s()).fold(0.0_f64, f64::max);
         let ref_bpm = self.mix.first().map(|m| m.track.bpm).unwrap_or(shared.song_bpm.load(Ordering::Relaxed) as f64).max(1.0);
         let dt = 1.0 / sample_rate as f64;
         // DAW transport takes priority: if it starts, stop the built-in player.
@@ -526,9 +561,9 @@ impl Player {
                     let t = t0 + i as f64 * dt;
                     let (mut l, mut r) = (0.0_f32, 0.0_f32);
                     for st in self.mix.iter() {
-                        let s = st.track.sample_at(t);
-                        l += s * st.gain_l;
-                        r += s * st.gain_r;
+                        let (sl, sr) = st.frame_at(t);
+                        l += sl;
+                        r += sr;
                     }
                     out_l[i] = soft_clip(l);
                     out_r[i] = soft_clip(r);

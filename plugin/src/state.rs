@@ -75,6 +75,8 @@ pub struct VocalTrack {
     /// Track split points into pieces (seconds at reference tempo, like `NoteS::start`).
     /// A note belongs to the piece where it starts. Without cuts, the track is a single block.
     pub cuts: Vec<f64>,
+    /// Effects (EQ, compressor, delay, reverb) applied to the rendered audio; all off by default.
+    pub fx: crate::fx::TrackFx,
 }
 
 impl VocalTrack {
@@ -153,6 +155,7 @@ impl Default for VocalTrack {
             muted: false,
             solo: false,
             cuts: Vec::new(),
+            fx: Default::default(),
         }
     }
 }
@@ -252,6 +255,7 @@ impl SongState {
                 muted: false,
                 solo: false,
                 cuts: Vec::new(),
+                fx: Default::default(),
             });
             self.active_track = 0;
             self.next_track_id = 2;
@@ -339,6 +343,8 @@ impl SongState {
             muted: false,
             solo: false,
             cuts: src_t.cuts.clone(),
+            // harmonies and choirs share the source's effects chain
+            fx: src_t.fx,
         });
         self.active_track = self.tracks.len() - 1;
         self.active_track
