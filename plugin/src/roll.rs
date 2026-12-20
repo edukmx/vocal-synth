@@ -713,7 +713,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut View, inp: &Input) -> Vec<Event> {
         // hidden part of trimmed pieces: a faint dashed outline, so it is clear it can be extended
         for r in &trimmed {
             let pts = [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()];
-            wp.extend(egui::Shape::dashed_line(&pts, Stroke::new(1.0, clip_col.gamma_multiply(0.3)), 4.0, 4.0));
+            wp.extend(egui::Shape::dashed_line(&pts, Stroke::new(1.0_f32, clip_col.gamma_multiply(0.3)), 4.0, 4.0));
         }
         for (k, r, _, _) in &blocks {
             let moving = dragging.is_some_and(|d| d.1 == *k) || edging.is_some_and(|e| e.1 == *k);

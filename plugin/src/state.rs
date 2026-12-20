@@ -1236,7 +1236,7 @@ mod tests {
         s.set_note_expr(0, vib);
         // right edge to 4.6 s: the nearest note end is 4.5, so the last note is hidden too
         let Some(Some((lo, hi))) = s.set_piece_edge(0, 0, false, 4.6) else { panic!("right trim") };
-        assert!(lo >= 4.5 - 1e-9 && lo < 5.0 && hi >= 5.4, "silences the hidden note and its tail: {lo}..{hi}");
+        assert!((4.5 - 1e-9..5.0).contains(&lo) && hi >= 5.4, "silences the hidden note and its tail: {lo}..{hi}");
         assert_eq!(s.pieces(0)[0].vis, Some((1, 2)));
         // you cannot trim away every note: one always stays
         s.set_piece_edge(0, 0, true, 9.0);
